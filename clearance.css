@@ -1,0 +1,162 @@
+.clearance-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+  user-select: none;
+}
+
+.clearance-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.clearance-casing {
+  stroke: rgba(23, 25, 28, 0.78);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.clearance-stroke {
+  stroke: rgba(239, 182, 117, 0.92);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.clearance-tick {
+  stroke: rgba(239, 182, 117, 0.88);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.clearance-leader {
+  stroke: rgba(239, 182, 117, 0.55);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.clearance-flush-dot {
+  fill: #efb675;
+  stroke: #17191c;
+  stroke-width: 1.25;
+}
+
+.clearance-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.clearance-label,
+.clearance-editor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  height: 20px;
+  min-height: 0;
+  border-radius: 4px;
+  font:
+    500 11px/1 'Cascadia Mono',
+    'SF Mono',
+    'JetBrains Mono',
+    ui-monospace,
+    Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.clearance-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  background: rgba(23, 25, 28, 0.92);
+  border: 1px solid rgba(239, 182, 117, 0.58);
+  color: #f3efe4;
+  cursor: pointer;
+  letter-spacing: -0.01em;
+  transition:
+    background 0.1s ease,
+    border-color 0.1s ease,
+    color 0.1s ease;
+}
+
+.clearance-label:hover {
+  background: #2f2821;
+  border-color: #efb675;
+  color: #fff6e8;
+}
+
+.clearance-label:focus-visible {
+  outline: 1.5px solid #efb675;
+  outline-offset: 1px;
+}
+
+.clearance-label.is-flush {
+  border-color: rgba(239, 182, 117, 0.92);
+  color: #efb675;
+}
+
+.clearance-label.is-flush:hover {
+  background: #382e23;
+  color: #ffd09e;
+}
+
+.clearance-label[hidden] {
+  display: none !important;
+}
+
+.clearance-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  background: #191b1e;
+  border: 1px solid #efb675;
+  box-shadow:
+    0 0 0 2px rgba(239, 182, 117, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.clearance-input {
+  width: 48px;
+  min-width: 0;
+  height: 18px;
+  padding: 0 2px;
+  margin: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f5efe4;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: textfield;
+}
+
+.clearance-input::-webkit-inner-spin-button,
+.clearance-input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.clearance-unit {
+  color: #a6aab2;
+  font-size: 10px;
+  line-height: 1;
+  flex: none;
+}

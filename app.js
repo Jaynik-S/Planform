@@ -27,10 +27,16 @@ import {
   BookmarkPlus,
   DraftingCompass,
   PenLine,
+  Lock,
+  LockOpen,
+  RotateCw,
+  MoveHorizontal,
 } from 'lucide'
 import { draw as render } from './render.js'
 import { bind } from './interaction.js'
-import { example, blank, id, fit, validate, editWall, palette } from './model.js'
+import { example, blank, id, fit, validate, editWall, palette, pinned } from './model.js'
+import { move, valid, constrain } from './collision.js'
+import { createGuides } from './clearance.js'
 import { fmt, factor } from './units.js'
 
 const $ = (q) => document.querySelector(q)
@@ -65,6 +71,10 @@ const icons = () =>
       BookmarkPlus,
       DraftingCompass,
       PenLine,
+      Lock,
+      LockOpen,
+      RotateCw,
+      MoveHorizontal,
     },
   })
 const icon = (name) => `<b data-lucide="${name}"></b>`
@@ -80,6 +90,8 @@ document.body.classList.toggle('closed', innerWidth <= 850)
 const s = {
   unit: 'in',
   snap: true,
+  autoRotate: false,
+  alwaysGuides: false,
   ...(data || example()),
   tool: 'select',
   template: null,
@@ -90,6 +102,15 @@ const s = {
   selected: data ? null : undefined,
 }
 if (!data) s.selected = s.plan.objects[0].id
+s.selection = s.selected ? [s.selected] : []
+const guides = createGuides(canvas, s, commit)
+let noticeTimer
+function notify(message) {
+  clearTimeout(noticeTimer)
+  $('#notice').textContent = message
+  $('#notice').hidden = false
+  noticeTimer = setTimeout(() => ($('#notice').hidden = true), 2000)
+}
 const fitted = () => fit(s.plan, canvas.clientWidth, canvas.clientHeight)
 s.view = fitted()
 const selected = () =>
@@ -108,9 +129,11 @@ $('nav').innerHTML = tools
       `${i === 2 || i === 5 ? '<i></i>' : ''}<button id="${name}" title="${label} (${shortcut})" aria-label="${label}">${icon(symbol)}</button>`,
   )
   .join('')
-function tool(name) {
+function tool(name, selection = []) {
   s.tool = name
-  s.start = s.end = s.guide = s.selected = null
+  s.start = s.end = s.guide = null
+  s.selection = selection
+  s.selected = selection.length === 1 ? selection[0] : null
   if (name !== 'place') s.template = null
   if (name === 'rect' || name === 'circle') {
     const circle = name === 'circle'
@@ -128,6 +151,7 @@ function tool(name) {
 for (const [name] of tools) $('#' + name).onclick = () => tool(name)
 function draw() {
   render(canvas, s)
+  guides()
   $('output').textContent = Number((s.view.k * 25).toPrecision(3)) + '%'
   const hint = {
     wall: s.start ? 'Click next corner · Esc to finish' : 'Click to start a wall',
@@ -141,8 +165,8 @@ function draw() {
 }
 function save() {
   try {
-    const { plan, library, unit, snap } = s
-    localStorage.setItem(key, JSON.stringify({ plan, library, unit, snap }))
+    const { plan, library, unit, snap, autoRotate, alwaysGuides } = s
+    localStorage.setItem(key, JSON.stringify({ plan, library, unit, snap, autoRotate, alwaysGuides }))
     $('#status').innerHTML = icon('check') + ' Saved locally'
   } catch {
     $('#status').textContent = 'Save failed · Export JSON'
@@ -173,10 +197,12 @@ function restore(delta) {
 }
 function place({ x, y }) {
   const o = { ...s.template, id: id(), x, y }
+  if (!valid(o, s.plan)) return notify('Choose a free space')
   s.plan.objects.push(o)
   s.tool = 'select'
   s.template = null
   s.selected = o.id
+  s.selection = [o.id]
   commit()
 }
 function duplicate() {
@@ -184,28 +210,86 @@ function duplicate() {
   if (!o) return
   o.id = id()
   if (o.a) {
+    o.locked = false
     for (const p of [o.a, o.b]) {
       p.x += 8
       p.y += 8
     }
     s.plan.walls.push(o)
   } else {
-    o.x += 8
-    o.y += 8
+    const angle = (o.angle * Math.PI) / 180
+    const dx = o.type === 'circle' ? o.w : Math.abs(o.w * Math.cos(angle)) + Math.abs(o.h * Math.sin(angle))
+    const dy = o.type === 'circle' ? o.h : Math.abs(o.h * Math.cos(angle)) + Math.abs(o.w * Math.sin(angle))
+    const free = [
+      [dx, 0],
+      [-dx, 0],
+      [0, dy],
+      [0, -dy],
+    ].find(([x, y]) => valid({ ...o, x: o.x + x, y: o.y + y }, s.plan))
+    if (!free) {
+      s.template = o
+      tool('place')
+      return
+    }
+    o.x += free[0]
+    o.y += free[1]
     s.plan.objects.push(o)
   }
   s.selected = o.id
+  s.selection = [o.id]
   commit()
 }
 function remove() {
-  if (!selected()) return
-  for (const k of ['walls', 'objects']) s.plan[k] = s.plan[k].filter((o) => o.id !== s.selected)
+  const ids = new Set(s.selection)
+  for (const w of s.plan.walls) if (w.locked) ids.delete(w.id)
+  if (!ids.size) return
+  for (const k of ['walls', 'objects']) s.plan[k] = s.plan[k].filter((o) => !ids.has(o.id))
   s.selected = null
+  s.selection = []
   commit()
+}
+function selectedWalls() {
+  const ids = new Set(s.selection)
+  return s.plan.walls.filter((w) => ids.has(w.id))
+}
+function setLocked(locked) {
+  const walls = selectedWalls()
+  if (!walls.length) return
+  for (const w of walls) w.locked = locked
+  commit()
+}
+function lockControls(root, walls) {
+  const row = document.createElement('div')
+  row.className = 'row locks'
+  for (const lock of [true, false]) {
+    if (!walls.some((w) => !!w.locked !== lock)) continue
+    const button = document.createElement('button')
+    button.id = lock ? 'lock' : 'unlock'
+    button.className = 'action'
+    button.title = 'Toggle wall lock (L)'
+    button.innerHTML =
+      icon(lock ? 'lock' : 'lock-open') +
+      (lock ? 'Lock' : 'Unlock') +
+      (walls.length === 1 ? ' wall' : ' walls')
+    button.onclick = () => setLocked(lock)
+    row.append(button)
+  }
+  root.querySelector('h2').after(row)
 }
 function inspector() {
   const o = selected(),
     root = $('#props')
+  if (s.selection.length > 1) {
+    const walls = selectedWalls()
+    root.innerHTML = `<h2>${s.selection.length} selected<button id="deselect" title="Deselect">${icon('x')}</button></h2>
+      <p>${walls.length} walls · ${s.selection.length - walls.length} objects · ${walls.filter((w) => w.locked).length} locked</p>
+      <button id="delete" class="action">${icon('trash-2')}Delete unlocked items</button>`
+    if (walls.length) lockControls(root, walls)
+    $('#delete').disabled = walls.filter((w) => w.locked).length === s.selection.length
+    $('#delete').onclick = remove
+    $('#deselect').onclick = () => tool('select')
+    return
+  }
   if (!o) {
     root.innerHTML = `<h2>${icon('drafting-compass')}Plan details</h2><div class="row">${s.plan.walls.length} walls · ${s.plan.objects.length} objects</div><p>Select a wall or object to edit its dimensions.</p><p>Scroll to zoom · Space + drag to pan</p><button class="action" id="startWall">${icon('pen-line')}Draw walls</button>`
     $('#startWall').onclick = () => tool('wall')
@@ -222,7 +306,8 @@ function inspector() {
       wall
         ? field('length', 'Length', fmt(length, s.unit))
         : `<label>Name<span class="field"><input id="name" maxlength="80"></span></label>
-    <div class="row">${field('w', circle ? 'Diameter' : 'Width', fmt(o.w, s.unit))}${circle ? '' : field('h', 'Height', fmt(o.h, s.unit))}</div>`
+    <div class="row">${field('w', circle ? 'Diameter' : 'Width', fmt(o.w, s.unit))}${circle ? '' : field('h', 'Height', fmt(o.h, s.unit))}</div>
+    <div class="row">${field('x', 'Center X', fmt(o.x, s.unit))}${field('y', 'Center Y', fmt(o.y, s.unit))}</div>`
     }
     ${field('angle', wall ? 'Angle' : 'Rotation', +angle.toFixed(3), '°')}
     ${
@@ -235,7 +320,14 @@ function inspector() {
   $('#deselect').onclick = () => tool('select')
   $('#delete').onclick = remove
   $('#duplicate').onclick = duplicate
-  if (!wall) {
+  if (wall) {
+    lockControls(root, [o])
+    $('#delete').disabled = !!o.locked
+    if (o.locked || (pinned(s.plan.walls, o.a) && pinned(s.plan.walls, o.b))) {
+      for (const input of root.querySelectorAll('input')) input.disabled = true
+      if (!o.locked) root.insertAdjacentHTML('beforeend', '<p>Both corners are attached to locked walls.</p>')
+    }
+  } else {
     $('#name').value = o.name
     root.querySelectorAll('.colors button').forEach(
       (b) =>
@@ -259,13 +351,22 @@ function inspector() {
         n = Number(v)
       if (input.type === 'color') o.color = v
       else if (k === 'name') o.name = v.trim()
-      else if (!v || !Number.isFinite(n) || (k !== 'angle' && n <= 0)) return refresh()
+      else if (!v || !Number.isFinite(n) || (['length', 'w', 'h'].includes(k) && n <= 0)) return refresh()
       else if (wall)
         editWall(s.plan.walls, o, k === 'length' ? n / factor(s.unit) : length, k === 'angle' ? n : angle)
-      else if (k === 'angle') o.angle = n % 360
       else {
-        o[k] = n / factor(s.unit)
-        if (circle) o.h = o.w
+        const desired = { ...o, [k]: k === 'angle' ? n % 360 : n / factor(s.unit) }
+        if (circle) desired.h = desired.w
+        const result =
+          k === 'x' || k === 'y'
+            ? move(o, desired, s.plan, { slide: false, snap: 0 })
+            : constrain(o, desired, s.plan)
+        if (Math.abs(result[k] - desired[k]) > 1e-6) {
+          notify('Edit blocked by a wall or object')
+          input.value = k === 'angle' ? +o.angle.toFixed(3) : fmt(o[k], s.unit)
+          return
+        }
+        Object.assign(o, result)
       }
       if (k === 'angle' && !wall) input.value = o.angle
       commit(input.type !== 'color')
@@ -306,6 +407,13 @@ function refresh(keepFields = false) {
   canvas.style.cursor = s.tool === 'select' ? 'default' : s.tool === 'pan' ? 'grab' : 'crosshair'
   for (const unit of ['in', 'm']) $('#' + unit).classList.toggle('active', s.unit === unit)
   $('#snap').classList.toggle('active', s.snap)
+  for (const name of ['autoRotate', 'alwaysGuides']) {
+    $('#' + name).classList.toggle('active', s[name])
+    $('#' + name).setAttribute('aria-pressed', String(s[name]))
+  }
+  $('#alwaysGuides span').textContent = s.alwaysGuides ? 'Gaps · Always' : 'Gaps · Active'
+  $('#alwaysGuides').title =
+    'Clearances under ' + fmt(5, s.unit) + ' ' + s.unit + ' · ' + (s.alwaysGuides ? 'Always' : 'Active only')
   $('#snap span').textContent = s.snap ? (s.unit === 'm' ? '0.01 m' : '0.5 in') : 'Off'
   if (!keepFields) inspector()
   library()
@@ -316,6 +424,11 @@ function refresh(keepFields = false) {
 
 $('#undo').onclick = () => restore(-1)
 $('#redo').onclick = () => restore(1)
+for (const name of ['autoRotate', 'alwaysGuides'])
+  $('#' + name).onclick = () => {
+    s[name] = !s[name]
+    refresh()
+  }
 $('#snap').onclick = () => {
   s.snap = !s.snap
   refresh()
@@ -350,6 +463,7 @@ document.addEventListener('click', (e) => {
 })
 function replace(plan) {
   s.plan = plan
+  s.selection = []
   s.selected = s.template = s.start = s.end = s.guide = null
   s.tool = 'select'
   s.view = fitted()
@@ -375,6 +489,8 @@ $('#upload').onchange = async (e) => {
     validate(next.plan)
     if (confirm('Replace the current plan with the imported plan?')) {
       s.unit = next.unit === 'm' ? 'm' : 'in'
+      for (const pref of ['autoRotate', 'alwaysGuides'])
+        if (typeof next[pref] === 'boolean') s[pref] = next[pref]
       replace(next.plan)
     }
   } catch {
@@ -391,9 +507,18 @@ function download(blob, ext) {
 }
 $('#json').onclick = () =>
   download(
-    new Blob([JSON.stringify({ version: 1, plan: s.plan, unit: s.unit }, null, 2)], {
-      type: 'application/json',
-    }),
+    new Blob(
+      [
+        JSON.stringify(
+          { version: 1, plan: s.plan, unit: s.unit, autoRotate: s.autoRotate, alwaysGuides: s.alwaysGuides },
+          null,
+          2,
+        ),
+      ],
+      {
+        type: 'application/json',
+      },
+    ),
     'json',
   )
 $('#png').onclick = () => {
@@ -406,16 +531,26 @@ $('#png').onclick = () => {
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return
   const k = e.key.toLowerCase()
+  if (canvas.matches(':active') && k !== 'escape') {
+    if (e.ctrlKey || e.metaKey) e.preventDefault()
+    return
+  }
   if (e.ctrlKey || e.metaKey) {
-    if (!['z', 'd', 'y'].includes(k)) return
+    if (!['z', 'd', 'y', 'a'].includes(k)) return
     e.preventDefault()
-    if (k === 'd') duplicate()
+    if (k === 'a')
+      tool(
+        'select',
+        [...s.plan.walls, ...s.plan.objects].map((item) => item.id),
+      )
+    else if (k === 'd') duplicate()
     else restore(k === 'y' || e.shiftKey ? 1 : -1)
   } else if (k === 'delete' || k === 'backspace') {
     e.preventDefault()
     remove()
   } else if (k === 'f') $('#fit').click()
   else if (k === 's') $('#snap').click()
+  else if (k === 'l' && !e.repeat) setLocked(selectedWalls().some((w) => !w.locked))
   else if (k === 'escape') document.querySelectorAll('.menu').forEach((menu) => (menu.hidden = true))
   else for (const [name, , shortcut] of tools) if (k === shortcut.toLowerCase()) tool(name)
 })

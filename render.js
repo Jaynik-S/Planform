@@ -1,4 +1,5 @@
 import { fmt } from './units.js';
+import { pinned } from './model.js';
 
 const BG = '#17191c';
 const WALL_COLOR = '#f3efe4';
@@ -625,7 +626,7 @@ function drawWallSegment(ctx, wall, view, unit, isSelected) {
     ctx.stroke();
   }
 
-  ctx.strokeStyle = isSelected ? ACCENT : WALL_COLOR;
+  ctx.strokeStyle = isSelected ? ACCENT : wall.locked ? '#a4b9c4' : WALL_COLOR;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(ax, ay);
@@ -696,10 +697,11 @@ function drawWallNodes(ctx, walls, view, W, H, selectedWall) {
   ctx.restore();
 
   // Selected wall endpoint handles
-  if (selectedWall && selectedWall.a && selectedWall.b) {
+  if (selectedWall && !selectedWall.locked && selectedWall.a && selectedWall.b) {
     ctx.save();
     const pts = [selectedWall.a, selectedWall.b];
     for (let p = 0; p < 2; p++) {
+      if (pinned(walls, pts[p])) continue;
       const sx = pts[p].x * k + view.x;
       const sy = pts[p].y * k + view.y;
 
@@ -968,6 +970,7 @@ export function draw(canvas, s, clean = false) {
   const walls = Array.isArray(plan.walls) ? plan.walls : [];
   const objects = Array.isArray(plan.objects) ? plan.objects : [];
   const selectedId = clean ? null : s.selected;
+  const selection = new Set(clean ? [] : s.selection);
 
   // 1. Background
   ctx.fillStyle = BG;
@@ -1001,7 +1004,7 @@ export function draw(canvas, s, clean = false) {
     if (sx + r < -cullMargin || sx - r > W + cullMargin || sy + r < -cullMargin || sy - r > H + cullMargin) {
       continue;
     }
-    const shape = drawObjectShape(ctx, obj, view, unit);
+    const shape = drawObjectShape(ctx, obj, view, unit, {isSelected:selection.has(obj.id)});
     if (clean && !shape.drewLabel) {
       const dims = fmtDims(obj.w, obj.h, unit, obj.type === 'circle');
       drawPillText(ctx, [obj.name,dims].filter(Boolean).join(' · '), sx, sy+14);
@@ -1034,7 +1037,7 @@ export function draw(canvas, s, clean = false) {
     ) {
       continue;
     }
-    drawWallSegment(ctx, wall, view, unit, false);
+    drawWallSegment(ctx, wall, view, unit, selection.has(wall.id));
   }
 
   if (selectedWall) {
@@ -1046,6 +1049,16 @@ export function draw(canvas, s, clean = false) {
 
   // 6-8. Interactive overlays (omitted on clean PNG export)
   if (!clean) {
+    if (s.box) {
+      const {x,y,w,h} = s.box;
+      ctx.save();
+      ctx.fillStyle = 'rgba(239,182,117,.09)';
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 1;
+      ctx.fillRect(x,y,w,h);
+      ctx.strokeRect(x,y,w,h);
+      ctx.restore();
+    }
     // Template or shape click-to-place ghost preview
     if (s.cursor && !s.start) {
       if (s.template) {

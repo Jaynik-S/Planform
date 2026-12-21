@@ -411,3 +411,44 @@ input::-webkit-inner-spin-button {
     gap: 0;
   }
 }
+#notice {
+  position: absolute;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  background: #302b26;
+  color: var(--gold);
+  border: 1px solid #584737;
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 3;
+}
+.locks {
+  margin: -9px 0 14px;
+}
+#unlock {
+  color: var(--gold);
+}
+.field:has(:disabled) {
+  opacity: 0.6;
+}
+nav,
+.bar {
+  z-index: 2;
+}
+#controls button.active:not(#in, #m, #snap) {
+  background: #463a30;
+  color: var(--gold);
+}
+@media (max-width: 1000px) {
+  #autoRotate span,
+  #alwaysGuides span {
+    display: none;
+  }
+}
+@media (max-width: 485px) {
+  #controls {
+    bottom: 68px;
+  }
+}

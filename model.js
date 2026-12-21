@@ -42,7 +42,14 @@ export function validate(plan) {
     typeof plan.name !== 'string' ||
     !Array.isArray(plan.walls) ||
     !Array.isArray(plan.objects) ||
-    !plan.walls.every((w) => unique(w) && point(w.a) && point(w.b) && (w.a.x !== w.b.x || w.a.y !== w.b.y)) ||
+    !plan.walls.every(
+      (w) =>
+        unique(w) &&
+        (w.locked === undefined || typeof w.locked === 'boolean') &&
+        point(w.a) &&
+        point(w.b) &&
+        (w.a.x !== w.b.x || w.a.y !== w.b.y),
+    ) ||
     !plan.objects.every(
       (o) =>
         unique(o) &&
@@ -93,10 +100,18 @@ export function fit(plan, width, height) {
   return { x: width / 2 - ((left + right) * k) / 2, y: height / 2 - ((top + bottom) * k) / 2, k }
 }
 
+export function pinned(walls, p) {
+  return walls.some((w) => w.locked && [w.a, w.b].some((q) => q.x === p.x && q.y === p.y))
+}
+
 export function editWall(walls, w, length, angle) {
+  const reverse = pinned(walls, w.b)
+  if (w.locked || (reverse && pinned(walls, w.a))) return
   const r = (angle * Math.PI) / 180
-  const next = { x: w.a.x + length * Math.cos(r), y: w.a.y + length * Math.sin(r) }
-  const old = w.b
+  const anchor = reverse ? w.b : w.a
+  const d = reverse ? -length : length
+  const next = { x: anchor.x + d * Math.cos(r), y: anchor.y + d * Math.sin(r) }
+  const old = reverse ? w.a : w.b
   for (const wall of walls)
     for (const key of ['a', 'b']) {
       if (wall[key].x === old.x && wall[key].y === old.y) wall[key] = { ...next }

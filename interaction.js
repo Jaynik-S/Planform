@@ -2,6 +2,8 @@
 // Coordinates: screen = world * view.k + view.{x,y}; world units in inches.
 // Objects are center-positioned with clockwise degrees; connected wall endpoints share equal coords.
 
+import { move, constrain } from './collision.js';
+
 const METER_INCHES = 1 / 0.0254;
 const METRIC_GRID_STEP = 0.01 * METER_INCHES; // 1 cm in inches
 const IMPERIAL_GRID_STEP = 0.5; // 0.5 in
@@ -163,6 +165,201 @@ function getObjects(s) {
   return (s.plan && s.plan.objects) || [];
 }
 
+function getSelection(s) {
+  if (Array.isArray(s.selection)) return s.selection;
+  return s.selected != null ? [s.selected] : [];
+}
+
+function applySelection(s, ids) {
+  const next = [];
+  const seen = new Set();
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    if (id != null && !seen.has(id)) {
+      seen.add(id);
+      next.push(id);
+    }
+  }
+  const nextSelected = next.length === 1 ? next[0] : null;
+  const changed =
+    !Array.isArray(s.selection) ||
+    s.selection.length !== next.length ||
+    s.selected !== nextSelected ||
+    next.some((id, i) => s.selection[i] !== id);
+  s.selection = next;
+  s.selected = nextSelected;
+  return changed;
+}
+
+function toggleSelection(s, id) {
+  const cur = getSelection(s);
+  const idx = cur.indexOf(id);
+  const next = idx >= 0 ? cur.filter((x) => x !== id) : cur.concat(id);
+  return { changed: applySelection(s, next), selected: idx < 0 };
+}
+
+function isWallPointLocked(s, pt) {
+  const walls = getWalls(s);
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i];
+    if (w && w.locked && (samePoint(w.a, pt) || samePoint(w.b, pt))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeBox(a, b) {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    w: Math.abs(b.x - a.x),
+    h: Math.abs(b.y - a.y),
+  };
+}
+
+function screenBoxToWorld(s, box) {
+  const a = screenToWorld(s, box.x, box.y);
+  const b = screenToWorld(s, box.x + box.w, box.y + box.h);
+  return {
+    minX: Math.min(a.x, b.x),
+    minY: Math.min(a.y, b.y),
+    maxX: Math.max(a.x, b.x),
+    maxY: Math.max(a.y, b.y),
+  };
+}
+
+function pointInWorldBox(p, box) {
+  return p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY;
+}
+
+function segmentIntersectsBox(a, b, box) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  const checks = [
+    [-dx, a.x - box.minX],
+    [dx, box.maxX - a.x],
+    [-dy, a.y - box.minY],
+    [dy, box.maxY - a.y],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const p = checks[i][0];
+    const q = checks[i][1];
+    if (Math.abs(p) < 1e-12) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+function rectIntersectsBox(obj, box) {
+  const hw = obj.w / 2;
+  const hh = obj.h / 2;
+  if (hw <= 0 || hh <= 0) return false;
+  const corners = objectCorners(obj);
+  for (let i = 0; i < 4; i++) {
+    if (pointInWorldBox(corners[i], box)) return true;
+  }
+  const boxCorners = [
+    { x: box.minX, y: box.minY },
+    { x: box.maxX, y: box.minY },
+    { x: box.maxX, y: box.maxY },
+    { x: box.minX, y: box.maxY },
+  ];
+  for (let i = 0; i < 4; i++) {
+    const loc = worldToLocal(obj, boxCorners[i].x, boxCorners[i].y);
+    if (Math.abs(loc.x) <= hw && Math.abs(loc.y) <= hh) return true;
+  }
+  for (let i = 0; i < 4; i++) {
+    if (segmentIntersectsBox(corners[i], corners[(i + 1) % 4], box)) return true;
+  }
+  return false;
+}
+
+function ellipseIntersectsBox(obj, box) {
+  const rx = obj.w / 2;
+  const ry = obj.h / 2;
+  if (rx <= 0 || ry <= 0) return false;
+  if (pointInWorldBox(obj, box)) return true;
+  const boxCorners = [
+    { x: box.minX, y: box.minY },
+    { x: box.maxX, y: box.minY },
+    { x: box.maxX, y: box.maxY },
+    { x: box.minX, y: box.maxY },
+  ];
+  const normCorners = boxCorners.map((pt) => {
+    const loc = worldToLocal(obj, pt.x, pt.y);
+    return { x: loc.x / rx, y: loc.y / ry };
+  });
+  for (let i = 0; i < 4; i++) {
+    if (normCorners[i].x * normCorners[i].x + normCorners[i].y * normCorners[i].y <= 1) {
+      return true;
+    }
+  }
+  const origin = { x: 0, y: 0 };
+  for (let i = 0; i < 4; i++) {
+    if (closestPointOnSegment(origin, normCorners[i], normCorners[(i + 1) % 4]).d <= 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function itemsInScreenBox(s, box) {
+  const worldBox = screenBoxToWorld(s, box);
+  const hits = [];
+  const walls = getWalls(s);
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i];
+    if (segmentIntersectsBox(w.a, w.b, worldBox)) {
+      hits.push(w.id);
+    }
+  }
+  const objects = getObjects(s);
+  for (let i = 0; i < objects.length; i++) {
+    const obj = objects[i];
+    const hit =
+      obj.type === 'circle'
+        ? ellipseIntersectsBox(obj, worldBox)
+        : rectIntersectsBox(obj, worldBox);
+    if (hit) {
+      hits.push(obj.id);
+    }
+  }
+  return hits;
+}
+
+function objSnapshot(obj) {
+  return {
+    x: obj.x,
+    y: obj.y,
+    w: obj.w,
+    h: obj.h,
+    angle: obj.angle || 0,
+  };
+}
+
+function objChanged(obj, orig) {
+  return (
+    obj.x !== orig.x ||
+    obj.y !== orig.y ||
+    obj.w !== orig.w ||
+    obj.h !== orig.h ||
+    (obj.angle || 0) !== (orig.angle || 0)
+  );
+}
+
 function findSelectedObject(s) {
   if (s.selected == null) return null;
   return getObjects(s).find((o) => o.id === s.selected) || null;
@@ -198,14 +395,18 @@ function hitTestSelectedHandles(s, screenPt) {
 
   const wall = findSelectedWall(s);
   if (wall) {
-    const sa = worldToScreen(s, wall.a.x, wall.a.y);
-    const sb = worldToScreen(s, wall.b.x, wall.b.y);
-    const da = dist(screenPt, sa);
-    const db = dist(screenPt, sb);
     let best = null;
-    if (da <= HANDLE_HIT_PX) best = { kind: 'wallEnd', wall, end: 'a', d: da };
-    if (db <= HANDLE_HIT_PX && (!best || db < best.d)) {
-      best = { kind: 'wallEnd', wall, end: 'b', d: db };
+    if (!isWallPointLocked(s, wall.a)) {
+      const sa = worldToScreen(s, wall.a.x, wall.a.y);
+      const da = dist(screenPt, sa);
+      if (da <= HANDLE_HIT_PX) best = { kind: 'wallEnd', wall, end: 'a', d: da };
+    }
+    if (!isWallPointLocked(s, wall.b)) {
+      const sb = worldToScreen(s, wall.b.x, wall.b.y);
+      const db = dist(screenPt, sb);
+      if (db <= HANDLE_HIT_PX && (!best || db < best.d)) {
+        best = { kind: 'wallEnd', wall, end: 'b', d: db };
+      }
     }
     if (best) return best;
   }
@@ -213,12 +414,15 @@ function hitTestSelectedHandles(s, screenPt) {
   return null;
 }
 
-function hitTestScene(s, screenPt, worldPt) {
+function hitTestScene(s, screenPt, worldPt, preferWall = false) {
   const k = s.view.k || 1;
   const objects = getObjects(s);
+  let objectHit = null;
   for (let i = objects.length - 1; i >= 0; i--) {
     if (hitTestObject(objects[i], worldPt, k)) {
-      return { kind: 'object', obj: objects[i] };
+      objectHit = { kind: 'object', obj: objects[i] };
+      if (!preferWall) return objectHit;
+      break;
     }
   }
 
@@ -236,7 +440,7 @@ function hitTestScene(s, screenPt, worldPt) {
   if (bestWall) {
     return { kind: 'wall', wall: bestWall };
   }
-  return null;
+  return objectHit;
 }
 
 function findWallEndpointSnap(s, raw, excludePoints) {
@@ -516,6 +720,8 @@ export function bind(canvas, s, api) {
         setCursorStyle('grabbing');
       } else if (action.kind === 'resize') {
         setCursorStyle(resizeCursorForCorner(action.obj, action.corner));
+      } else if (action.kind === 'marquee') {
+        setCursorStyle('crosshair');
       } else {
         setCursorStyle('move');
       }
@@ -548,22 +754,24 @@ export function bind(canvas, s, api) {
 
   function revertActiveEdit() {
     if (!action) return false;
-    if (action.kind === 'moveObj') {
-      action.obj.x = action.origX;
-      action.obj.y = action.origY;
-    } else if (action.kind === 'resize') {
-      action.obj.x = action.orig.x;
-      action.obj.y = action.orig.y;
-      action.obj.w = action.orig.w;
-      action.obj.h = action.orig.h;
-    } else if (action.kind === 'rotate') {
-      action.obj.angle = action.origAngle;
+    if (action.kind === 'moveObj' || action.kind === 'resize' || action.kind === 'rotate') {
+      Object.assign(action.obj, action.orig);
     } else if (action.kind === 'wallEnd') {
       for (let i = 0; i < action.connected.length; i++) {
         const entry = action.connected[i];
         entry.wall[entry.end].x = entry.orig.x;
         entry.wall[entry.end].y = entry.orig.y;
       }
+    } else if (action.kind === 'marquee') {
+      const prev = action.prevSelection;
+      const pointerId = action.pointerId;
+      s.box = null;
+      const changed = applySelection(s, prev);
+      releaseCapture(pointerId);
+      action = null;
+      if (changed) api.refresh();
+      api.draw();
+      return true;
     } else {
       return false;
     }
@@ -593,8 +801,8 @@ export function bind(canvas, s, api) {
       updateIdleCursor(null, null);
       return;
     }
-    if (allowDeselect && s.selected != null) {
-      s.selected = null;
+    if (allowDeselect && (s.selected != null || getSelection(s).length > 0)) {
+      applySelection(s, []);
       api.refresh();
       api.draw();
     }
@@ -716,7 +924,8 @@ export function bind(canvas, s, api) {
             kind: 'rotate',
             pointerId: e.pointerId,
             obj: handle.obj,
-            origAngle: handle.obj.angle || 0,
+            orig: objSnapshot(handle.obj),
+            lastValid: { ...handle.obj },
             startScreen: screenPt,
             started: false,
           };
@@ -734,7 +943,8 @@ export function bind(canvas, s, api) {
             pointerId: e.pointerId,
             obj,
             corner: handle.corner,
-            orig: { x: obj.x, y: obj.y, w: obj.w, h: obj.h },
+            orig: objSnapshot(obj),
+            lastValid: { ...obj },
             anchorWorld,
             rad: degToRad(obj.angle),
             startScreen: screenPt,
@@ -778,16 +988,23 @@ export function bind(canvas, s, api) {
       }
 
       // 2. Scene objects & walls.
-      const hit = hitTestScene(s, screenPt, rawWorld);
+      const hit = hitTestScene(s, screenPt, rawWorld, e.altKey);
       if (hit && hit.kind === 'object') {
-        const selectionChanged = s.selected !== hit.obj.id;
-        s.selected = hit.obj.id;
+        if (e.shiftKey) {
+          const { changed } = toggleSelection(s, hit.obj.id);
+          if (changed) {
+            api.refresh();
+            api.draw();
+          }
+          return;
+        }
+        const selectionChanged = applySelection(s, [hit.obj.id]);
         action = {
           kind: 'moveObj',
           pointerId: e.pointerId,
           obj: hit.obj,
-          origX: hit.obj.x,
-          origY: hit.obj.y,
+          orig: objSnapshot(hit.obj),
+          lastValid: { ...hit.obj },
           startWorld: rawWorld,
           startScreen: screenPt,
           started: false,
@@ -802,17 +1019,32 @@ export function bind(canvas, s, api) {
       }
 
       if (hit && hit.kind === 'wall') {
-        if (s.selected !== hit.wall.id) {
-          s.selected = hit.wall.id;
+        const changed = e.shiftKey
+          ? toggleSelection(s, hit.wall.id).changed
+          : applySelection(s, [hit.wall.id]);
+        if (changed) {
           api.refresh();
           api.draw();
         }
         return;
       }
 
-      // 3. Empty canvas clears selection.
-      if (s.selected != null) {
-        s.selected = null;
+      // 3. Empty canvas starts marquee box selection (additive with Shift; clears on non-Shift).
+      const additive = Boolean(e.shiftKey);
+      const prevSelection = getSelection(s).slice();
+      const selectionChanged = additive ? false : applySelection(s, []);
+      action = {
+        kind: 'marquee',
+        pointerId: e.pointerId,
+        startScreen: screenPt,
+        additive,
+        baseSelection: additive ? prevSelection : [],
+        prevSelection,
+        started: false,
+      };
+      s.box = null;
+      capturePointer(e.pointerId);
+      if (selectionChanged) {
         api.refresh();
         api.draw();
       }
@@ -847,6 +1079,13 @@ export function bind(canvas, s, api) {
 
       s.cursor = rawWorld;
 
+      if (action.kind === 'marquee') {
+        s.box = normalizeBox(action.startScreen, screenPt);
+        setCursorStyle('crosshair');
+        api.draw();
+        return;
+      }
+
       if (action.kind === 'moveObj') {
         const step = gridStep(s);
         let dx = rawWorld.x - action.startWorld.x;
@@ -855,14 +1094,27 @@ export function bind(canvas, s, api) {
           if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
           else dx = 0;
         }
-        let nx = action.origX + dx;
-        let ny = action.origY + dy;
+        let nx = action.orig.x + dx;
+        let ny = action.orig.y + dy;
         if (snapOn) {
           nx = snapCoord(nx, step);
           ny = snapCoord(ny, step);
         }
-        action.obj.x = nx;
-        action.obj.y = ny;
+        const k = s.view.k || 1;
+        const next = move(
+          action.lastValid,
+          { x: nx, y: ny },
+          s.plan,
+          {
+            snap: snapOn ? Math.min(2, 7 / k) : 0,
+            autoRotate: Boolean(s.autoRotate),
+            slide: true,
+          }
+        );
+        if (next) {
+          action.lastValid = { ...next };
+          Object.assign(action.obj, next);
+        }
         api.draw();
         return;
       }
@@ -910,10 +1162,18 @@ export function bind(canvas, s, api) {
 
         const halfX = (sx * newW) / 2;
         const halfY = (sy * newH) / 2;
-        action.obj.w = newW;
-        action.obj.h = newH;
-        action.obj.x = action.anchorWorld.x + halfX * c - halfY * sn;
-        action.obj.y = action.anchorWorld.y + halfX * sn + halfY * c;
+        const desired = {
+          ...action.lastValid,
+          w: newW,
+          h: newH,
+          x: action.anchorWorld.x + halfX * c - halfY * sn,
+          y: action.anchorWorld.y + halfX * sn + halfY * c,
+        };
+        const next = constrain(action.lastValid, desired, s.plan);
+        if (next) {
+          action.lastValid = { ...next };
+          Object.assign(action.obj, next);
+        }
         api.draw();
         return;
       }
@@ -935,7 +1195,15 @@ export function bind(canvas, s, api) {
           }
         }
         deg = ((deg % 360) + 360) % 360;
-        action.obj.angle = deg;
+        const desired = {
+          ...action.lastValid,
+          angle: deg,
+        };
+        const next = constrain(action.lastValid, desired, s.plan);
+        if (next) {
+          action.lastValid = { ...next };
+          Object.assign(action.obj, next);
+        }
         api.draw();
         return;
       }
@@ -1037,19 +1305,29 @@ export function bind(canvas, s, api) {
     releaseCapture(finished.pointerId);
     action = null;
 
+    if (finished.kind === 'marquee') {
+      const box = s.box;
+      s.box = null;
+      if (finished.started && box) {
+        const hits = itemsInScreenBox(s, box);
+        const nextIds = finished.additive ? finished.baseSelection.concat(hits) : hits;
+        const changed = applySelection(s, nextIds);
+        if (changed) api.refresh();
+        api.draw();
+      }
+      const screenPt = eventScreenPoint(e);
+      updateIdleCursor(screenPt, screenToWorld(s, screenPt.x, screenPt.y));
+      return;
+    }
+
     let changed = false;
     if (finished.started) {
-      if (finished.kind === 'moveObj') {
-        changed =
-          finished.obj.x !== finished.origX || finished.obj.y !== finished.origY;
-      } else if (finished.kind === 'resize') {
-        changed =
-          finished.obj.w !== finished.orig.w ||
-          finished.obj.h !== finished.orig.h ||
-          finished.obj.x !== finished.orig.x ||
-          finished.obj.y !== finished.orig.y;
-      } else if (finished.kind === 'rotate') {
-        changed = finished.obj.angle !== finished.origAngle;
+      if (
+        finished.kind === 'moveObj' ||
+        finished.kind === 'resize' ||
+        finished.kind === 'rotate'
+      ) {
+        changed = objChanged(finished.obj, finished.orig);
       } else if (finished.kind === 'wallEnd') {
         const pt = finished.wall[finished.end];
         changed = pt.x !== finished.origPt.x || pt.y !== finished.origPt.y;

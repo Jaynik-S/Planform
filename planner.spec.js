@@ -58,16 +58,20 @@ test('connected walls, snap, exact length, units, history, tape', async ({ page:
   expect(await p.evaluate(() => window.labels.some((x) => x.includes('100 in')))).toBeTruthy()
 })
 test('custom library, file round trip, persistence', async ({ page: p }) => {
+  // Leave room for both full-size copies without overlapping sample furniture.
+  await p.click('#file')
+  await p.click('#new')
   await p.click('#rect')
-  await p.mouse.click(450, 460)
+  await p.mouse.click(450, 260)
   await enter(p, '#name', 'New desk')
   await enter(p, '#w', '150.5')
   await enter(p, '#angle', '25')
   await p.click('.colors button:nth-child(2)')
   await p.click('#save')
   await p.click('#list button:first-child')
-  await p.mouse.click(670, 570)
+  await p.mouse.click(450, 650)
   let data = await state(p)
+  expect(data.plan.objects).toHaveLength(2)
   expect(
     data.plan.objects
       .slice(-2)
