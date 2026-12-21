@@ -6,7 +6,7 @@ const METER_INCHES = 1 / 0.0254;
 const METRIC_GRID_STEP = 0.01 * METER_INCHES; // 1 cm in inches
 const IMPERIAL_GRID_STEP = 0.5; // 0.5 in
 
-const MIN_ZOOM = 0.05;
+const MIN_ZOOM = 1e-10;
 const MAX_ZOOM = 200;
 
 const HANDLE_HIT_PX = 11;
@@ -1173,4 +1173,3 @@ export function bind(canvas, s, api) {
     }
   };
 }
-

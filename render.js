@@ -313,6 +313,46 @@ function drawPillText(ctx, text, x, y, opts = {}) {
   ctx.restore();
 }
 
+// Inset line work for the starter library. Its outer bounds stay identical
+// to the editable rectangle or circle used for snapping and measurement.
+function furniture(ctx, detail, w, h) {
+  if (!detail || Math.min(w,h)<20) return;
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = .65;
+  ctx.translate(-w/2,-h/2);
+  const inset = Math.min(w,h)*.07;
+  const box = (x,y,width,height) => {
+    drawRoundedRect(ctx,x,y,width,height,inset*.6);
+    ctx.stroke();
+  };
+  if (detail==='sofa' || detail==='chair') {
+    const arm = Math.min(w*.15,h*.16);
+    const n = detail==='chair'?1:3;
+    const seat = (w-arm*2)/n;
+    box(2,2,arm-3,h-4);
+    box(w-arm+1,2,arm-3,h-4);
+    for(let i=0;i<n;i++){
+      const x=arm+i*seat+1;
+      box(x,2,seat-2,h*.2-2);
+      box(x,h*.2+2,seat-2,h*.8-4);
+    }
+  } else if(detail==='round'){
+    ctx.beginPath();
+    ctx.arc(w/2,h/2,w*.44,0,2*Math.PI);
+    ctx.stroke();
+  } else if(detail==='table'){
+    box(inset,inset,w-2*inset,h-2*inset);
+  } else if(detail==='console'||detail==='shelf'){
+    const vertical=detail==='shelf';
+    for(const t of [.21,.79]){
+      if(vertical) ctx.strokeRect(0,h*t,w,3);
+      else ctx.strokeRect(w*t,0,3,h);
+    }
+  }
+  ctx.restore();
+}
+
 function drawObjectShape(ctx, obj, view, unit, opts = {}) {
   const { isSelected = false, isGhost = false } = opts;
   const k = view.k;
@@ -361,6 +401,7 @@ function drawObjectShape(ctx, obj, view, unit, opts = {}) {
   ctx.strokeStyle = strokeColor;
   ctx.lineWidth = isSelected ? 1.65 : 1.25;
   ctx.stroke();
+  furniture(ctx,obj.detail,sw,sh);
   ctx.restore();
 
   // Centered name + dimensions (avoid clipping)
@@ -373,7 +414,7 @@ function drawObjectLabels(ctx, obj, sx, sy, sw, sh, angleRad, unit, isGhost) {
   const name = typeof obj.name === 'string' ? obj.name.trim() : '';
   const dimStr = fmtDims(Math.abs(obj.w || 0), Math.abs(obj.h || 0), unit, isCircle);
 
-  const scaleFactor = isCircle ? 0.72 : 1;
+  const scaleFactor = isCircle ? 0.84 : 1;
   let availW = sw * scaleFactor - 10;
   let availH = sh * scaleFactor - 8;
 
@@ -392,8 +433,8 @@ function drawObjectLabels(ctx, obj, sx, sy, sw, sh, angleRad, unit, isGhost) {
   if (availW < 22 || availH < 12) return false;
 
   // Choose adaptive font sizes within readable bounds
-  let nameSize = Math.min(12, Math.max(9, Math.min(availW / 6.5, availH / 2.3)));
-  let dimSize = Math.min(10, Math.max(8.5, nameSize - 1.5));
+  let nameSize = Math.min(14, Math.max(10, Math.min(availW / 6, availH / 2.3)));
+  let dimSize = Math.min(12, Math.max(9, nameSize - 1.5));
 
   ctx.save();
   ctx.translate(sx, sy);
@@ -443,7 +484,7 @@ function drawObjectLabels(ctx, obj, sx, sy, sw, sh, angleRad, unit, isGhost) {
   const haloColor = `rgba(15, 17, 20, ${isGhost ? 0.45 : 0.78})`;
 
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 1.6;
   ctx.strokeStyle = haloColor;
 
   if (showBoth) {
@@ -608,7 +649,7 @@ function drawWallSegment(ctx, wall, view, unit, isSelected) {
   const ly = (ay + by) * 0.5 + ny * offset;
   const textAngle = normalizeReadableAngle(Math.atan2(dy, dx));
   const label = fmtUnit(worldLen, unit);
-  const fontSize = slen < 44 && !isSelected ? 9.5 : 10.5;
+  const fontSize = slen < 44 && !isSelected ? 10 : 12;
 
   drawPillText(ctx, label, lx, ly, {
     font: `500 ${fontSize}px ${FONT_MONO}`,
@@ -821,41 +862,6 @@ function drawLiveSegment(ctx, start, end, view, unit, isMeasure) {
   }
 }
 
-function drawLiveDragObject(ctx, start, end, type, view, unit) {
-  const cx = (start.x + end.x) * 0.5;
-  const cy = (start.y + end.y) * 0.5;
-  const w = Math.abs(end.x - start.x);
-  const h = Math.abs(end.y - start.y);
-  if (w < 1e-4 && h < 1e-4) return;
-
-  const ghost = {
-    type: type === 'circle' ? 'circle' : 'rect',
-    x: cx,
-    y: cy,
-    w,
-    h,
-    angle: 0,
-    name: '',
-    color: ACCENT,
-  };
-  const { drewLabel, sx, sy, sh } = drawObjectShape(ctx, ghost, view, unit, {
-    isSelected: false,
-    isGhost: true,
-  });
-
-  if (!drewLabel) {
-    const label = fmtDims(w, h, unit, ghost.type === 'circle');
-    drawPillText(ctx, label, sx, sy + sh / 2 + 15, {
-      font: `600 10.5px ${FONT_MONO}`,
-      color: ACCENT,
-      bg: 'rgba(23, 25, 28, 0.92)',
-      border: 'rgba(239, 182, 117, 0.6)',
-      padX: 6,
-      padY: 2.5,
-    });
-  }
-}
-
 function drawCursorSnap(ctx, cursor, view, snap, tool) {
   if (!cursor) return;
   if (
@@ -995,7 +1001,11 @@ export function draw(canvas, s, clean = false) {
     if (sx + r < -cullMargin || sx - r > W + cullMargin || sy + r < -cullMargin || sy - r > H + cullMargin) {
       continue;
     }
-    drawObjectShape(ctx, obj, view, unit, { isSelected: false, isGhost: false });
+    const shape = drawObjectShape(ctx, obj, view, unit);
+    if (clean && !shape.drewLabel) {
+      const dims = fmtDims(obj.w, obj.h, unit, obj.type === 'circle');
+      drawPillText(ctx, [obj.name,dims].filter(Boolean).join(' · '), sx, sy+14);
+    }
   }
 
   if (selectedObj) {
@@ -1038,31 +1048,8 @@ export function draw(canvas, s, clean = false) {
   if (!clean) {
     // Template or shape click-to-place ghost preview
     if (s.cursor && !s.start) {
-      if (s.tool === 'place' && s.template) {
-        const ghost = {
-          type: s.template.type === 'circle' ? 'circle' : 'rect',
-          x: s.cursor.x,
-          y: s.cursor.y,
-          w: s.template.w || 24,
-          h: s.template.h || 24,
-          angle: s.template.angle || 0,
-          name: s.template.name || '',
-          color: s.template.color || DEFAULT_OBJ_COLOR,
-        };
-        drawObjectShape(ctx, ghost, view, unit, { isSelected: false, isGhost: true });
-      } else if (s.tool === 'rect' || s.tool === 'circle') {
-        const isCircle = s.tool === 'circle';
-        const ghost = {
-          type: s.tool,
-          x: s.cursor.x,
-          y: s.cursor.y,
-          w: isCircle ? 30 : 48,
-          h: 30,
-          angle: 0,
-          name: isCircle ? 'Circle' : 'Rectangle',
-          color: '#7ca8da',
-        };
-        drawObjectShape(ctx, ghost, view, unit, { isSelected: false, isGhost: true });
+      if (s.template) {
+        drawObjectShape(ctx, {...s.template, x:s.cursor.x, y:s.cursor.y}, view, unit, {isGhost:true});
       }
     }
 
@@ -1072,8 +1059,7 @@ export function draw(canvas, s, clean = false) {
         drawLiveSegment(ctx, s.start, s.end, view, unit, false);
       } else if (s.tool === 'measure') {
         drawLiveSegment(ctx, s.start, s.end, view, unit, true);
-      } else if (s.tool === 'rect' || s.tool === 'circle') {
-        drawLiveDragObject(ctx, s.start, s.end, s.tool, view, unit);
+
       }
     }
 

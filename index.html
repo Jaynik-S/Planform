@@ -1,50 +1,58 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Planform · Floor planner</title>
-<link rel="stylesheet" href="/style.css">
-</head>
-<body>
-<header>
-<strong><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#efb675" stroke-width="2.6"><path d="M3 23V3H23V16H11V23Z M11 16V10H17"/></svg>Planform</strong>
-<i></i>
-<button id="file"><span id="title"></span><b data-lucide="chevron-down"></b></button>
-<div class="menu" id="files" hidden>
-<button id="new"><b data-lucide="file-plus-2"></b>New plan</button>
-<button id="rename"><b data-lucide="pencil"></b>Rename plan</button>
-<button id="import"><b data-lucide="folder-open"></b>Import JSON</button>
-</div>
-<input type="file" accept=".json" id="upload" hidden>
-<i></i>
-<button id="undo" title="Undo (Ctrl Z)"><b data-lucide="undo-2"></b></button>
-<button id="redo" title="Redo (Ctrl Shift Z)"><b data-lucide="redo-2"></b></button>
-<span id="status"></span>
-<button id="export"><b data-lucide="download"></b>Export<b data-lucide="chevron-down"></b></button>
-<div class="menu" id="exports" hidden>
-<button id="png"><b data-lucide="image"></b>PNG image</button>
-<button id="json"><b data-lucide="file-json"></b>JSON plan</button>
-</div>
-<button id="panel" title="Toggle inspector"><b data-lucide="panel-right"></b></button>
-</header>
-<main>
-<canvas tabindex="0" aria-label="Floor plan"></canvas>
-<nav></nav>
-<div id="zoom" class="bar">
-<button id="minus" title="Zoom out"><b data-lucide="minus"></b></button><output></output>
-<button id="plus" title="Zoom in"><b data-lucide="plus"></b></button><i></i>
-<button id="fit" title="Fit to view (F)"><b data-lucide="scan"></b>Fit</button>
-</div>
-<div id="controls" class="bar">
-<button id="snap" title="Toggle snapping (S)"><b data-lucide="magnet"></b><span></span></button>
-<i></i><button id="in">in</button><button id="m">m</button>
-</div>
-<div id="tip" hidden></div>
-</main>
-<aside>
-<section id="props"></section>
-<section><h2><b data-lucide="bookmark"></b>Saved objects<small id="count"></small></h2>
-<div id="list"></div></section>
-</aside>
-<script type="module" src="/app.js"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Planform · Floor planner</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#efb675" stroke-width="2.6">
+          <path d="M3 23V3H23V16H11V23Z M11 16V10H17" /></svg
+        >Planform</strong
+      >
+      <i></i>
+      <button id="file"><span id="title"></span><b data-lucide="chevron-down"></b></button>
+      <div class="menu" id="files" hidden>
+        <button id="new"><b data-lucide="file-plus-2"></b>New plan</button>
+        <button id="rename"><b data-lucide="pencil"></b>Rename plan</button>
+        <button id="import"><b data-lucide="folder-open"></b>Import JSON</button>
+      </div>
+      <input type="file" accept=".json" id="upload" hidden />
+      <i></i>
+      <button id="undo" title="Undo (Ctrl Z)"><b data-lucide="undo-2"></b></button>
+      <button id="redo" title="Redo (Ctrl Shift Z)"><b data-lucide="redo-2"></b></button>
+      <span id="status"></span>
+      <button id="export"><b data-lucide="download"></b>Export<b data-lucide="chevron-down"></b></button>
+      <div class="menu" id="exports" hidden>
+        <button id="png"><b data-lucide="image"></b>PNG image</button>
+        <button id="json"><b data-lucide="file-json"></b>JSON plan</button>
+      </div>
+      <button id="panel" title="Toggle inspector"><b data-lucide="panel-right"></b></button>
+    </header>
+    <main>
+      <canvas tabindex="0" aria-label="Floor plan"></canvas>
+      <nav></nav>
+      <div id="zoom" class="bar">
+        <button id="minus" title="Zoom out"><b data-lucide="minus"></b></button><output></output>
+        <button id="plus" title="Zoom in"><b data-lucide="plus"></b></button><i></i>
+        <button id="fit" title="Fit to view (F)"><b data-lucide="scan"></b>Fit</button>
+      </div>
+      <div id="controls" class="bar">
+        <button id="snap" title="Toggle snapping (S)"><b data-lucide="magnet"></b><span></span></button>
+        <i></i><button id="in">in</button><button id="m">m</button>
+      </div>
+      <div id="tip" hidden></div>
+    </main>
+    <aside>
+      <section id="props"></section>
+      <section>
+        <h2><b data-lucide="bookmark"></b>Saved objects<small id="count"></small></h2>
+        <div id="list"></div>
+      </section>
+    </aside>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
