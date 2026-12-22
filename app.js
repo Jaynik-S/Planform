@@ -31,6 +31,7 @@ import {
   LockOpen,
   RotateCw,
   MoveHorizontal,
+  Keyboard,
 } from 'lucide'
 import { draw as render } from './render.js'
 import { bind } from './interaction.js'
@@ -75,6 +76,7 @@ const icons = () =>
       LockOpen,
       RotateCw,
       MoveHorizontal,
+      Keyboard,
     },
   })
 const icon = (name) => `<b data-lucide="${name}"></b>`
@@ -547,11 +549,20 @@ function zoom(m) {
 }
 $('#plus').onclick = () => zoom(1.25)
 $('#minus').onclick = () => zoom(0.8)
+const helpBtn = $('#help')
+const helpPanel = $('#helpPanel')
+function setHelpOpen(open, restoreFocus = false) {
+  helpPanel.hidden = !open
+  helpBtn.setAttribute('aria-expanded', String(open))
+  if (!open && restoreFocus) helpBtn.focus()
+}
+helpBtn.onclick = () => setHelpOpen(helpPanel.hidden)
 document.addEventListener('click', (e) => {
   for (const name of ['file', 'export']) {
     const menu = $('#' + name + 's')
     menu.hidden = !$('#' + name).contains(e.target) || !menu.hidden
   }
+  if (!helpBtn.contains(e.target) && !helpPanel.contains(e.target)) setHelpOpen(false)
 })
 function replace(plan) {
   s.plan = plan
@@ -666,7 +677,11 @@ window.addEventListener('keydown', (e) => {
   } else if (k === 'f') $('#fit').click()
   else if (k === 's') $('#snap').click()
   else if (k === 'l' && !e.repeat) setLocked(selectedWalls().some((w) => !w.locked))
-  else if (k === 'escape') document.querySelectorAll('.menu').forEach((menu) => (menu.hidden = true))
+  else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) setHelpOpen(helpPanel.hidden)
+  else if (k === 'escape') {
+    document.querySelectorAll('.menu').forEach((menu) => (menu.hidden = true))
+    if (!helpPanel.hidden) setHelpOpen(false, true)
+  }
   else for (const [name, , shortcut] of tools) if (k === shortcut.toLowerCase()) tool(name)
 })
 bind(canvas, s, { draw, refresh, commit, tool, id, place })
