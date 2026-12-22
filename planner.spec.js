@@ -260,3 +260,27 @@ test('favicon and sanitized export filenames', async ({ page: p }) => {
   expect(cleaned).toBe('Kitchen a b.json')
   expect(await renameAndExport('...///...')).toBe('plan.json')
 })
+test('menu ARIA state and icon button labels', async ({ page: p }) => {
+  for (const [button, menu] of [
+    ['#file', '#files'],
+    ['#export', '#exports'],
+  ]) {
+    const trigger = p.locator(button)
+    await expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(p.locator(menu)).toBeVisible()
+    await p.mouse.click(500, 400)
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(p.locator(menu)).toBeHidden()
+  }
+  await p.click('#file')
+  await expect(p.locator('#file')).toHaveAttribute('aria-expanded', 'true')
+  await p.keyboard.press('Escape')
+  await expect(p.locator('#file')).toHaveAttribute('aria-expanded', 'false')
+  await expect(p.locator('#files')).toBeHidden()
+  for (const name of ['Undo', 'Redo', 'Toggle inspector', 'Zoom out', 'Zoom in']) {
+    await expect(p.getByRole('button', { name })).toBeVisible()
+  }
+})

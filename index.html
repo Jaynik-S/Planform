@@ -20,7 +20,7 @@
         >Planform</strong
       >
       <i></i>
-      <button id="file"><span id="title"></span><b data-lucide="chevron-down"></b></button>
+      <button id="file" aria-haspopup="menu" aria-expanded="false"><span id="title"></span><b data-lucide="chevron-down"></b></button>
       <div class="menu" id="files" hidden>
         <button id="new"><b data-lucide="file-plus-2"></b>New plan</button>
         <button id="rename"><b data-lucide="pencil"></b>Rename plan</button>
@@ -28,22 +28,22 @@
       </div>
       <input type="file" accept=".json" id="upload" hidden />
       <i></i>
-      <button id="undo" title="Undo (Ctrl Z)"><b data-lucide="undo-2"></b></button>
-      <button id="redo" title="Redo (Ctrl Shift Z)"><b data-lucide="redo-2"></b></button>
+      <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo"><b data-lucide="undo-2"></b></button>
+      <button id="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo"><b data-lucide="redo-2"></b></button>
       <span id="status"></span>
-      <button id="export"><b data-lucide="download"></b>Export<b data-lucide="chevron-down"></b></button>
+      <button id="export" aria-haspopup="menu" aria-expanded="false"><b data-lucide="download"></b>Export<b data-lucide="chevron-down"></b></button>
       <div class="menu" id="exports" hidden>
         <button id="png"><b data-lucide="image"></b>PNG image</button>
         <button id="json"><b data-lucide="file-json"></b>JSON plan</button>
       </div>
-      <button id="panel" title="Toggle inspector"><b data-lucide="panel-right"></b></button>
+      <button id="panel" title="Toggle inspector" aria-label="Toggle inspector"><b data-lucide="panel-right"></b></button>
     </header>
     <main>
       <canvas tabindex="0" aria-label="Floor plan"></canvas>
       <nav></nav>
       <div id="zoom" class="bar">
-        <button id="minus" title="Zoom out"><b data-lucide="minus"></b></button><output></output>
-        <button id="plus" title="Zoom in"><b data-lucide="plus"></b></button><i></i>
+        <button id="minus" title="Zoom out" aria-label="Zoom out"><b data-lucide="minus"></b></button><output></output>
+        <button id="plus" title="Zoom in" aria-label="Zoom in"><b data-lucide="plus"></b></button><i></i>
         <button id="fit" title="Fit to view (F)"><b data-lucide="scan"></b>Fit</button>
       </div>
       <div id="controls" class="bar">

@@ -299,7 +299,7 @@ function inspector() {
     root = $('#props')
   if (s.selection.length > 1) {
     const walls = selectedWalls()
-    root.innerHTML = `<h2>${s.selection.length} selected<button id="deselect" title="Deselect">${icon('x')}</button></h2>
+    root.innerHTML = `<h2>${s.selection.length} selected<button id="deselect" title="Deselect" aria-label="Deselect">${icon('x')}</button></h2>
       <p>${walls.length} walls · ${s.selection.length - walls.length} objects · ${walls.filter((w) => w.locked).length} locked</p>
       <button id="delete" class="action">${icon('trash-2')}Delete unlocked items</button>`
     if (walls.length) lockControls(root, walls)
@@ -322,7 +322,7 @@ function inspector() {
   const { length, angle } = wall ? wallMetrics() : { length: false, angle: o.angle }
   const field = (key, label, value, suffix = s.unit) =>
     `<label>${label}<span class="field"><input type="number" step="any" id="${key}" value="${value}">${suffix}</span></label>`
-  root.innerHTML = `<h2>${icon(wall ? 'pen-line' : circle ? 'circle' : 'rectangle-horizontal')}${wall ? 'Wall' : circle ? 'Circle' : 'Rectangle'}<button title="Deselect" id="deselect">${icon('x')}</button></h2>
+  root.innerHTML = `<h2>${icon(wall ? 'pen-line' : circle ? 'circle' : 'rectangle-horizontal')}${wall ? 'Wall' : circle ? 'Circle' : 'Rectangle'}<button title="Deselect" id="deselect" aria-label="Deselect">${icon('x')}</button></h2>
     ${
       wall
         ? field('length', 'Length', fmt(length, s.unit))
@@ -412,7 +412,7 @@ function library() {
     const tx = 22 - tw / 2
     const ty = 20 - th / 2
     const rx = circle ? 17 : Math.min(3, tw / 2, th / 2)
-    row.innerHTML = `<button><svg class="thumb" viewBox="0 0 44 40"><rect x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="${rx}" stroke="${o.color}" fill="${o.color}" fill-opacity=".22"/></svg><span></span></button><button class="remove" title="Remove saved object">${icon('x')}</button>`
+    row.innerHTML = `<button><svg class="thumb" viewBox="0 0 44 40"><rect x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="${rx}" stroke="${o.color}" fill="${o.color}" fill-opacity=".22"/></svg><span></span></button><button class="remove" title="Remove saved object" aria-label="Remove saved object">${icon('x')}</button>`
     const label = row.querySelector('span')
     label.textContent = o.name || o.type
     label.append(Object.assign(document.createElement('small'), { textContent: dimensions }))
@@ -487,7 +487,9 @@ $('#minus').onclick = () => zoom(0.8)
 document.addEventListener('click', (e) => {
   for (const name of ['file', 'export']) {
     const menu = $('#' + name + 's')
-    menu.hidden = !$('#' + name).contains(e.target) || !menu.hidden
+    const btn = $('#' + name)
+    menu.hidden = !btn.contains(e.target) || !menu.hidden
+    btn.setAttribute('aria-expanded', String(!menu.hidden))
   }
 })
 function replace(plan) {
