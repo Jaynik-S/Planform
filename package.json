@@ -1,12 +1,13 @@
 {
   "name": "floorplanner",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "Local-first 2D floor planner and room editor in the browser.",
   "scripts": {
     "test": "node --test collision.test.js && playwright test",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "keywords": [],
   "author": "",

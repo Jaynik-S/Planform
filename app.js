@@ -528,9 +528,11 @@ $('#upload').onchange = async (e) => {
 }
 function download(blob, ext) {
   if (!blob) return alert('Export failed')
+  const name =
+    s.plan.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '') || 'plan'
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = s.plan.name + '.' + ext
+  a.download = name + '.' + ext
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }

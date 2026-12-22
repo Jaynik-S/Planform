@@ -242,3 +242,21 @@ test('Alt shortcuts do not trigger tools or snap toggle', async ({ page: p }) =>
   await p.keyboard.press('w')
   await expect(p.locator('#wall')).toHaveClass(/active/)
 })
+test('favicon and sanitized export filenames', async ({ page: p }) => {
+  await expect(p.locator('link[rel="icon"]')).toHaveAttribute('href', /^data:image\/svg\+xml/)
+  p.removeAllListeners('dialog')
+  const renameAndExport = async (name) => {
+    p.once('dialog', (d) => d.accept(name))
+    await p.click('#file')
+    await p.click('#rename')
+    await p.click('#export')
+    const pending = p.waitForEvent('download')
+    await p.click('#json')
+    return (await pending).suggestedFilename()
+  }
+  const cleaned = await renameAndExport('  ..Kitchen: a/b*?"<>|  ')
+  expect(cleaned.endsWith('.json')).toBe(true)
+  expect(cleaned).not.toMatch(/[\\/:*?"<>|\x00-\x1f]/)
+  expect(cleaned).toBe('Kitchen a b.json')
+  expect(await renameAndExport('...///...')).toBe('plan.json')
+})
