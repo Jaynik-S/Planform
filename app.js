@@ -92,6 +92,7 @@ const s = {
   snap: true,
   autoRotate: false,
   alwaysGuides: false,
+  library: [],
   ...(data || example()),
   tool: 'select',
   template: null,
@@ -101,6 +102,23 @@ const s = {
   guide: null,
   selected: data ? null : undefined,
 }
+if (data)
+  s.library = Array.isArray(data.library)
+    ? data.library.filter(
+        (o) =>
+          o &&
+          typeof o === 'object' &&
+          (o.type === 'rect' || (o.type === 'circle' && o.w === o.h)) &&
+          Number.isFinite(o.w) &&
+          o.w > 0 &&
+          Number.isFinite(o.h) &&
+          o.h > 0 &&
+          Number.isFinite(o.angle) &&
+          typeof o.name === 'string' &&
+          typeof o.color === 'string' &&
+          /^#[a-f0-9]{6}$/i.test(o.color),
+      )
+    : []
 if (!data) s.selected = s.plan.objects[0].id
 s.selection = s.selected ? [s.selected] : []
 const guides = createGuides(canvas, s, commit)
@@ -388,7 +406,13 @@ function library() {
     const circle = o.type === 'circle'
     const dimensions =
       (circle ? 'Ø ' + fmt(o.w, s.unit) : fmt(o.w, s.unit) + ' × ' + fmt(o.h, s.unit)) + ' ' + s.unit
-    row.innerHTML = `<button><svg class="thumb" viewBox="0 0 44 40"><rect x="2" y="${circle ? 3 : 20 - Math.min(16, (20 * o.h) / o.w)}" width="${circle ? 34 : 40}" height="${circle ? 34 : Math.min(32, (40 * o.h) / o.w)}" rx="${circle ? 17 : 3}" stroke="${o.color}" fill="${o.color}" fill-opacity=".22"/></svg><span></span></button><button class="remove" title="Remove saved object">${icon('x')}</button>`
+    const scale = Math.min(40 / o.w, 32 / o.h)
+    const tw = circle ? 34 : o.w * scale
+    const th = circle ? 34 : o.h * scale
+    const tx = 22 - tw / 2
+    const ty = 20 - th / 2
+    const rx = circle ? 17 : Math.min(3, tw / 2, th / 2)
+    row.innerHTML = `<button><svg class="thumb" viewBox="0 0 44 40"><rect x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="${rx}" stroke="${o.color}" fill="${o.color}" fill-opacity=".22"/></svg><span></span></button><button class="remove" title="Remove saved object">${icon('x')}</button>`
     const label = row.querySelector('span')
     label.textContent = o.name || o.type
     label.append(Object.assign(document.createElement('small'), { textContent: dimensions }))

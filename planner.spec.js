@@ -171,3 +171,55 @@ test('sequential wall length then angle edits preserve both values', async ({ pa
   expect(length).toBeCloseTo(180)
   expect(angle).toBeCloseTo(10)
 })
+test('portrait library thumbnail preserves aspect ratio', async ({ page: p }) => {
+  await p.click('#file')
+  await p.click('#new')
+  await p.click('#rect')
+  await p.mouse.click(450, 300)
+  await enter(p, '#name', 'Bookcase')
+  await enter(p, '#w', '16')
+  await enter(p, '#h', '78')
+  await p.click('#save')
+  const rect = await p.locator('#list .item:first-child svg.thumb rect').evaluate((el) => ({
+    x: Number(el.getAttribute('x')),
+    y: Number(el.getAttribute('y')),
+    width: Number(el.getAttribute('width')),
+    height: Number(el.getAttribute('height')),
+  }))
+  expect(rect.height).toBeGreaterThan(rect.width)
+  expect(rect.width).toBeLessThanOrEqual(40)
+  expect(rect.height).toBeLessThanOrEqual(32)
+  expect(rect.x + rect.width / 2).toBeCloseTo(22)
+  expect(rect.y + rect.height / 2).toBeCloseTo(20)
+})
+test('startup tolerates missing or malformed library in localStorage', async ({ page: p }) => {
+  const base = await state(p)
+  const { library: _, ...withoutLibrary } = base
+  for (const [seeded, expectedCount] of [
+    [withoutLibrary, '0'],
+    [{ ...base, library: 'not-an-array' }, '0'],
+    [
+      {
+        ...base,
+        library: [
+          null,
+          42,
+          { type: 'triangle', w: 10, h: 10, angle: 0, name: 'bad', color: '#ff0000' },
+          { type: 'rect', w: -5, h: 10, angle: 0, name: 'bad', color: '#ff0000' },
+          { type: 'circle', w: 20, h: 30, angle: 0, name: 'bad', color: '#ff0000' },
+          { type: 'rect', w: 16, h: 78, angle: 0, name: 'bad', color: 'red' },
+          { type: 'rect', w: 16, h: 78, angle: 0, name: 'Good', color: '#b098dc' },
+        ],
+      },
+      '1',
+    ],
+  ]) {
+    await p.evaluate((d) => localStorage.setItem('planform.v1', JSON.stringify(d)), seeded)
+    await p.reload()
+    await p.waitForSelector('#select')
+    await expect(p.locator('#count')).toHaveText(expectedCount)
+    await expect(p.locator('canvas')).toBeVisible()
+    await expect(p.locator('#props')).toBeVisible()
+  }
+  await expect(p.locator('#list .item')).toContainText('Good')
+})
