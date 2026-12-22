@@ -147,3 +147,27 @@ test('tab between exact fields, drag a shared wall endpoint', async ({ page: p }
   expect(walls[0].b).toEqual(walls[1].a)
   expect(walls[0].b.y).toBeGreaterThan(0)
 })
+test('sequential wall length then angle edits preserve both values', async ({ page: p }) => {
+  await p.click('#file')
+  await p.click('#new')
+  await p.click('#wall')
+  for (const x of [
+    [121, 140],
+    [723, 140],
+    [723, 540],
+    [121, 540],
+    [121, 140],
+  ])
+    await p.mouse.click(...x)
+  await p.keyboard.press('Escape')
+  await p.mouse.click(400, 140)
+  await p.fill('#length', '180')
+  await p.press('#length', 'Tab')
+  await expect(p.locator('#angle')).toBeFocused()
+  await enter(p, '#angle', '10')
+  const wall = (await state(p)).plan.walls[0]
+  const length = Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y)
+  const angle = (Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) * 180) / Math.PI
+  expect(length).toBeCloseTo(180)
+  expect(angle).toBeCloseTo(10)
+})

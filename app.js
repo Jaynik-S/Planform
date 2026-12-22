@@ -297,8 +297,11 @@ function inspector() {
   }
   const wall = !!o.a,
     circle = o.type === 'circle'
-  const length = wall && Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y)
-  const angle = wall ? (Math.atan2(o.b.y - o.a.y, o.b.x - o.a.x) * 180) / Math.PI : o.angle
+  const wallMetrics = () => ({
+    length: Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y),
+    angle: (Math.atan2(o.b.y - o.a.y, o.b.x - o.a.x) * 180) / Math.PI,
+  })
+  const { length, angle } = wall ? wallMetrics() : { length: false, angle: o.angle }
   const field = (key, label, value, suffix = s.unit) =>
     `<label>${label}<span class="field"><input type="number" step="any" id="${key}" value="${value}">${suffix}</span></label>`
   root.innerHTML = `<h2>${icon(wall ? 'pen-line' : circle ? 'circle' : 'rectangle-horizontal')}${wall ? 'Wall' : circle ? 'Circle' : 'Rectangle'}<button title="Deselect" id="deselect">${icon('x')}</button></h2>
@@ -352,8 +355,10 @@ function inspector() {
       if (input.type === 'color') o.color = v
       else if (k === 'name') o.name = v.trim()
       else if (!v || !Number.isFinite(n) || (['length', 'w', 'h'].includes(k) && n <= 0)) return refresh()
-      else if (wall)
-        editWall(s.plan.walls, o, k === 'length' ? n / factor(s.unit) : length, k === 'angle' ? n : angle)
+      else if (wall) {
+        const cur = wallMetrics()
+        editWall(s.plan.walls, o, k === 'length' ? n / factor(s.unit) : cur.length, k === 'angle' ? n : cur.angle)
+      }
       else {
         const desired = { ...o, [k]: k === 'angle' ? n % 360 : n / factor(s.unit) }
         if (circle) desired.h = desired.w
