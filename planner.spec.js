@@ -8,6 +8,7 @@ async function enter(p, selector, value) {
 async function confirmModal(p) {
   await p.locator('#modal[open]').waitFor()
   await p.click('#modal button[value=confirm]')
+  await p.locator('#modal').waitFor({ state: 'hidden' })
 }
 test.beforeEach(async ({ page: p }) => {
   p.on('pageerror', (e) => {
@@ -185,9 +186,8 @@ test('styled modal: rename confirm, escape cancel, empty input, new plan, invali
   await p.click('#file')
   await p.click('#new')
   await confirmModal(p)
-  const cleared = (await state(p)).plan
-  expect(cleared.walls).toEqual([])
-  expect(cleared.objects).toEqual([])
+  await expect.poll(async () => (await state(p)).plan.walls).toEqual([])
+  expect((await state(p)).plan.objects).toEqual([])
 
   await p.setInputFiles('#upload', {
     name: 'bad.json',

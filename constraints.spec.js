@@ -28,6 +28,7 @@ async function drag(p, x, y, u, v, steps = 1) {
 async function confirmModal(p) {
   await p.locator('#modal[open]').waitFor()
   await p.click('#modal button[value=confirm]')
+  await p.locator('#modal').waitFor({ state: 'hidden' })
 }
 async function open(p, walls, objects = []) {
   const data = {

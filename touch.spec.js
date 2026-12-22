@@ -38,6 +38,8 @@ test('two-finger pinch zooms in, cancels prior touch drag, and leaves mouse work
   await p.click('#new')
   await p.locator('#modal[open]').waitFor()
   await p.click('#modal button[value=confirm]')
+  await p.locator('#modal').waitFor({ state: 'hidden' })
+  await expect.poll(async () => (await state(p)).plan.objects).toEqual([])
   await p.click('#circle')
   await p.mouse.click(509, 454)
   await p.click('#fit')
