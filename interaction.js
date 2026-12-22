@@ -690,7 +690,11 @@ function isEditableTarget(target) {
 export function bind(canvas, s, api) {
   let spaceDown = false;
   let measureLocked = false;
-  let action = null; // active pointer drag/pan state
+  let action = null; // active pointer drag/pan/pinch state
+  const activeTouches = new Map(); // pointerId -> { x, y }
+  const ignoreLostCapture = new Set(); // pointerIds released by us
+  let suppressTouchUntilClear = false;
+  let firstTouchAnchor = null; // tracks fresh wall/measure start placed by first touch
 
   function setCursorStyle(value) {
     if (canvas && canvas.style) {
@@ -716,6 +720,9 @@ export function bind(canvas, s, api) {
 
   function updateIdleCursor(screenPt, worldPt) {
     if (action) {
+      if (action.kind === 'pinch') {
+        return;
+      }
       if (action.kind === 'pan' || action.kind === 'rotate') {
         setCursorStyle('grabbing');
       } else if (action.kind === 'resize') {
@@ -820,16 +827,119 @@ export function bind(canvas, s, api) {
   function releaseCapture(pointerId) {
     if (pointerId == null || !canvas.releasePointerCapture) return;
     try {
-      canvas.releasePointerCapture(pointerId);
+      if (!canvas.hasPointerCapture || canvas.hasPointerCapture(pointerId)) {
+        ignoreLostCapture.add(pointerId);
+        canvas.releasePointerCapture(pointerId);
+      }
     } catch {
+      ignoreLostCapture.delete(pointerId);
       // Ignore if pointer was not captured.
     }
+  }
+
+  function cancelActiveActionForPinch() {
+    if (action) {
+      if (action.kind === 'pan') {
+        const pointerId = action.pointerId;
+        s.view.x = action.startView.x;
+        s.view.y = action.startView.y;
+        releaseCapture(pointerId);
+        action = null;
+        api.draw();
+        return;
+      }
+      if (!revertActiveEdit()) {
+        releaseCapture(action.pointerId);
+        action = null;
+      }
+      return;
+    }
+    if (firstTouchAnchor && s.tool === firstTouchAnchor.tool && !firstTouchAnchor.hadStart) {
+      s.start = null;
+      s.end = null;
+      s.guide = null;
+      measureLocked = firstTouchAnchor.measureLocked;
+      firstTouchAnchor = null;
+      api.draw();
+    }
+  }
+
+  function startPinch() {
+    const entries = Array.from(activeTouches.entries());
+    if (entries.length < 2) return;
+    const [id1, p1] = entries[0];
+    const [id2, p2] = entries[1];
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2;
+    const startDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const startK = s.view.k || 1;
+    const anchorWorld = {
+      x: (midX - s.view.x) / startK,
+      y: (midY - s.view.y) / startK,
+    };
+    action = {
+      kind: 'pinch',
+      pointerIds: [id1, id2],
+      startDist,
+      startK,
+      anchorWorld,
+    };
+    capturePointer(id1);
+    capturePointer(id2);
+  }
+
+  function clearTouchStateIfEmpty() {
+    if (activeTouches.size === 0) {
+      suppressTouchUntilClear = false;
+      firstTouchAnchor = null;
+    }
+  }
+
+  function endPinchIfActive(pointerId) {
+    if (!action || action.kind !== 'pinch') return false;
+    if (pointerId != null && !action.pointerIds.includes(pointerId) && activeTouches.size >= 2) {
+      return false;
+    }
+    const ids = action.pointerIds;
+    action = null;
+    for (let i = 0; i < ids.length; i++) {
+      releaseCapture(ids[i]);
+    }
+    updateIdleCursor(null, null);
+    return true;
   }
 
   function onPointerDown(e) {
     syncMeasureLock();
     const screenPt = eventScreenPoint(e);
     const rawWorld = screenToWorld(s, screenPt.x, screenPt.y);
+
+    if (e.pointerType === 'touch') {
+      ignoreLostCapture.delete(e.pointerId);
+      activeTouches.set(e.pointerId, screenPt);
+      if (action && action.kind === 'pinch') {
+        return;
+      }
+      if (suppressTouchUntilClear) {
+        return;
+      }
+      if (activeTouches.size >= 2) {
+        e.preventDefault();
+        cancelActiveActionForPinch();
+        suppressTouchUntilClear = true;
+        startPinch();
+        return;
+      }
+      if (s.tool === 'wall' || s.tool === 'measure') {
+        firstTouchAnchor = {
+          tool: s.tool,
+          hadStart: s.start != null,
+          measureLocked,
+        };
+      } else {
+        firstTouchAnchor = null;
+      }
+    }
 
     // Right click: finish active wall/tape or switch to select tool.
     if (e.button === 2) {
@@ -1057,7 +1167,33 @@ export function bind(canvas, s, api) {
     const rawWorld = screenToWorld(s, screenPt.x, screenPt.y);
     const snapOn = Boolean(s.snap) && !e.altKey;
 
+    if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
+      activeTouches.set(e.pointerId, screenPt);
+    }
+
     if (action) {
+      if (action.kind === 'pinch') {
+        if (e.pointerType !== 'touch' || !action.pointerIds.includes(e.pointerId)) {
+          return;
+        }
+        const p1 = activeTouches.get(action.pointerIds[0]);
+        const p2 = activeTouches.get(action.pointerIds[1]);
+        if (!p1 || !p2) return;
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2;
+        const curDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        let newK = action.startK;
+        if (action.startDist > 1e-6 && curDist > 1e-6) {
+          newK = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, action.startK * (curDist / action.startDist)));
+        }
+        s.view.k = newK;
+        s.view.x = midX - action.anchorWorld.x * newK;
+        s.view.y = midY - action.anchorWorld.y * newK;
+        s.cursor = { x: action.anchorWorld.x, y: action.anchorWorld.y };
+        api.draw();
+        return;
+      }
+
       if (action.pointerId != null && e.pointerId != null && action.pointerId !== e.pointerId) {
         return;
       }
@@ -1240,6 +1376,10 @@ export function bind(canvas, s, api) {
       return;
     }
 
+    if (e.pointerType === 'touch' && suppressTouchUntilClear) {
+      return;
+    }
+
     // Idle hover updates per tool.
     if (s.tool === 'wall') {
       const exclude = s.start ? [s.start] : null;
@@ -1343,11 +1483,53 @@ export function bind(canvas, s, api) {
   }
 
   function onPointerUp(e) {
+    if (e.pointerType === 'touch') {
+      activeTouches.delete(e.pointerId);
+      if (endPinchIfActive(e.pointerId)) {
+        clearTouchStateIfEmpty();
+        return;
+      }
+      if (!suppressTouchUntilClear) {
+        finishPointerAction(e, false);
+      }
+      clearTouchStateIfEmpty();
+      return;
+    }
     finishPointerAction(e, false);
   }
 
   function onPointerCancel(e) {
+    if (e.pointerType === 'touch') {
+      activeTouches.delete(e.pointerId);
+      if (endPinchIfActive(e.pointerId)) {
+        clearTouchStateIfEmpty();
+        return;
+      }
+      if (!suppressTouchUntilClear) {
+        finishPointerAction(e, true);
+      }
+      clearTouchStateIfEmpty();
+      return;
+    }
     finishPointerAction(e, true);
+  }
+
+  function onLostPointerCapture(e) {
+    if (e.pointerType !== 'touch') return;
+    if (ignoreLostCapture.has(e.pointerId)) {
+      ignoreLostCapture.delete(e.pointerId);
+      return;
+    }
+    if (!activeTouches.has(e.pointerId)) return;
+    activeTouches.delete(e.pointerId);
+    if (endPinchIfActive(e.pointerId)) {
+      clearTouchStateIfEmpty();
+      return;
+    }
+    if (!suppressTouchUntilClear) {
+      finishPointerAction(e, true);
+    }
+    clearTouchStateIfEmpty();
   }
 
   function onPointerLeave() {
@@ -1412,6 +1594,18 @@ export function bind(canvas, s, api) {
   }
 
   function onBlur() {
+    activeTouches.clear();
+    ignoreLostCapture.clear();
+    suppressTouchUntilClear = false;
+    firstTouchAnchor = null;
+    if (action && action.kind === 'pinch') {
+      const ids = action.pointerIds;
+      action = null;
+      for (let i = 0; i < ids.length; i++) {
+        releaseCapture(ids[i]);
+      }
+      updateIdleCursor(null, null);
+    }
     if (spaceDown) {
       spaceDown = false;
       updateIdleCursor(null, null);
@@ -1422,6 +1616,7 @@ export function bind(canvas, s, api) {
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', onPointerCancel);
+  canvas.addEventListener('lostpointercapture', onLostPointerCapture);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('contextmenu', onContextMenu);
@@ -1441,6 +1636,7 @@ export function bind(canvas, s, api) {
     canvas.removeEventListener('pointermove', onPointerMove);
     canvas.removeEventListener('pointerup', onPointerUp);
     canvas.removeEventListener('pointercancel', onPointerCancel);
+    canvas.removeEventListener('lostpointercapture', onLostPointerCapture);
     canvas.removeEventListener('pointerleave', onPointerLeave);
     canvas.removeEventListener('wheel', onWheel);
     canvas.removeEventListener('contextmenu', onContextMenu);
