@@ -223,3 +223,22 @@ test('startup tolerates missing or malformed library in localStorage', async ({ 
   }
   await expect(p.locator('#list .item')).toContainText('Good')
 })
+test('Escape closes open header menu without clearing selection', async ({ page: p }) => {
+  await expect(p.locator('#name')).toBeVisible()
+  await p.click('#file')
+  await expect(p.locator('#files')).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(p.locator('#files')).toBeHidden()
+  await expect(p.locator('#name')).toBeVisible()
+})
+test('Alt shortcuts do not trigger tools or snap toggle', async ({ page: p }) => {
+  const snapBefore = await p.locator('#snap').getAttribute('class')
+  await p.keyboard.press('Alt+w')
+  await expect(p.locator('#wall')).not.toHaveClass(/active/)
+  await p.keyboard.press('Alt+t')
+  await expect(p.locator('#measure')).not.toHaveClass(/active/)
+  await p.keyboard.press('Alt+s')
+  await expect(p.locator('#snap')).toHaveAttribute('class', snapBefore ?? '')
+  await p.keyboard.press('w')
+  await expect(p.locator('#wall')).toHaveClass(/active/)
+})

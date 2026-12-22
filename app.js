@@ -574,14 +574,27 @@ window.addEventListener('keydown', (e) => {
       )
     else if (k === 'd') duplicate()
     else restore(k === 'y' || e.shiftKey ? 1 : -1)
-  } else if (k === 'delete' || k === 'backspace') {
+    return
+  }
+  if (e.altKey && k !== 'escape') return
+  if (k === 'delete' || k === 'backspace') {
     e.preventDefault()
     remove()
   } else if (k === 'f') $('#fit').click()
   else if (k === 's') $('#snap').click()
   else if (k === 'l' && !e.repeat) setLocked(selectedWalls().some((w) => !w.locked))
-  else if (k === 'escape') document.querySelectorAll('.menu').forEach((menu) => (menu.hidden = true))
-  else for (const [name, , shortcut] of tools) if (k === shortcut.toLowerCase()) tool(name)
+  else if (k === 'escape') {
+    const open = [...document.querySelectorAll('.menu')].filter((menu) => !menu.hidden)
+    if (open.length) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      open.forEach((menu) => (menu.hidden = true))
+      for (const name of ['file', 'export']) {
+        const btn = $('#' + name)
+        if (btn?.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', 'false')
+      }
+    }
+  } else for (const [name, , shortcut] of tools) if (k === shortcut.toLowerCase()) tool(name)
 })
 bind(canvas, s, { draw, refresh, commit, tool, id, place })
 new ResizeObserver(draw).observe(canvas)
