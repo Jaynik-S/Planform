@@ -769,7 +769,7 @@ export function bind(canvas, s, api) {
       const changed = applySelection(s, prev);
       releaseCapture(pointerId);
       action = null;
-      if (changed) api.refresh();
+      if (changed) api.sync();
       api.draw();
       return true;
     } else {
@@ -803,7 +803,7 @@ export function bind(canvas, s, api) {
     }
     if (allowDeselect && (s.selected != null || getSelection(s).length > 0)) {
       applySelection(s, []);
-      api.refresh();
+      api.sync();
       api.draw();
     }
   }
@@ -993,7 +993,7 @@ export function bind(canvas, s, api) {
         if (e.shiftKey) {
           const { changed } = toggleSelection(s, hit.obj.id);
           if (changed) {
-            api.refresh();
+            api.sync();
             api.draw();
           }
           return;
@@ -1012,7 +1012,7 @@ export function bind(canvas, s, api) {
         capturePointer(e.pointerId);
         setCursorStyle('move');
         if (selectionChanged) {
-          api.refresh();
+          api.sync();
           api.draw();
         }
         return;
@@ -1023,7 +1023,7 @@ export function bind(canvas, s, api) {
           ? toggleSelection(s, hit.wall.id).changed
           : applySelection(s, [hit.wall.id]);
         if (changed) {
-          api.refresh();
+          api.sync();
           api.draw();
         }
         return;
@@ -1045,7 +1045,7 @@ export function bind(canvas, s, api) {
       s.box = null;
       capturePointer(e.pointerId);
       if (selectionChanged) {
-        api.refresh();
+        api.sync();
         api.draw();
       }
     }
@@ -1312,7 +1312,7 @@ export function bind(canvas, s, api) {
         const hits = itemsInScreenBox(s, box);
         const nextIds = finished.additive ? finished.baseSelection.concat(hits) : hits;
         const changed = applySelection(s, nextIds);
-        if (changed) api.refresh();
+        if (changed) api.sync();
         api.draw();
       }
       const screenPt = eventScreenPoint(e);
