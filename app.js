@@ -174,26 +174,64 @@ function save() {
 }
 const history = [structuredClone(s.plan)]
 let index = 0
-function commit(keepFields = false) {
+let nudgeState = { time: 0, key: '' }
+let nudgeBlockedAt = 0
+function commit(keepFields = false, coalesce = false) {
   try {
     validate(s.plan)
   } catch {
     s.plan = structuredClone(history[index])
+    nudgeState.time = 0
     refresh()
     return
   }
-  history.splice(++index, Infinity, structuredClone(s.plan))
-  if (index >= 100) {
-    history.shift()
-    index--
+  if (coalesce && index > 0) {
+    history.splice(index, Infinity, structuredClone(s.plan))
+  } else {
+    history.splice(++index, Infinity, structuredClone(s.plan))
+    if (index >= 100) {
+      history.shift()
+      index--
+    }
+    nudgeState.time = 0
   }
   refresh(keepFields)
 }
 function restore(delta) {
   if (!history[index + delta]) return
   index += delta
+  nudgeState.time = 0
   s.plan = structuredClone(history[index])
   tool('select')
+}
+function nudge(keyName, shift) {
+  const ids = new Set(s.selection)
+  const objects = s.plan.objects.filter((o) => ids.has(o.id))
+  if (!objects.length) return
+  const step = (s.unit === 'm' ? 0.01 / factor('m') : 0.5) * (shift ? 10 : 1)
+  const dx = keyName === 'arrowleft' ? -step : keyName === 'arrowright' ? step : 0
+  const dy = keyName === 'arrowup' ? -step : keyName === 'arrowdown' ? step : 0
+  let moved = false
+  for (const o of objects) {
+    const desired = { ...o, x: o.x + dx, y: o.y + dy }
+    const result = move(o, desired, s.plan, { slide: false, snap: 0 })
+    if (Math.hypot(result.x - o.x, result.y - o.y) > 1e-6) {
+      Object.assign(o, result)
+      moved = true
+    }
+  }
+  const now = Date.now()
+  if (!moved) {
+    if (now - nudgeBlockedAt > 1000) {
+      nudgeBlockedAt = now
+      notify('Nudge blocked by a wall or object')
+    }
+    return
+  }
+  const selKey = [...ids].sort().join(',')
+  const coalesce = now - nudgeState.time < 600 && nudgeState.key === selKey && index > 0
+  commit(false, coalesce)
+  nudgeState = { time: now, key: selKey }
 }
 function place({ x, y }) {
   const o = { ...s.template, id: id(), x, y }
@@ -548,6 +586,16 @@ window.addEventListener('keydown', (e) => {
   } else if (k === 'delete' || k === 'backspace') {
     e.preventDefault()
     remove()
+  } else if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+    if (
+      e.target instanceof HTMLTextAreaElement ||
+      e.target instanceof HTMLSelectElement ||
+      e.target?.isContentEditable ||
+      document.querySelector('dialog[open]')
+    )
+      return
+    e.preventDefault()
+    nudge(k, e.shiftKey)
   } else if (k === 'f') $('#fit').click()
   else if (k === 's') $('#snap').click()
   else if (k === 'l' && !e.repeat) setLocked(selectedWalls().some((w) => !w.locked))
