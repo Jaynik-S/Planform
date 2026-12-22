@@ -1,4 +1,4 @@
-import { fmt } from './units.js';
+import { fmt, M_TO_IN } from './units.js';
 import { pinned } from './model.js';
 
 const BG = '#17191c';
@@ -14,7 +14,6 @@ const GRID_ORIGIN = 'rgba(235, 240, 248, 0.15)';
 const FONT_SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const FONT_MONO = "'Cascadia Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, Consolas, monospace";
 
-const M_TO_IN = 1 / 0.0254;
 const MIN_GRID_PX = 20;
 const MAX_GRID_LINES = 400;
 const ROT_HANDLE_OFFSET = 26;

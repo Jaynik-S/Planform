@@ -100,8 +100,16 @@ export function fit(plan, width, height) {
   return { x: width / 2 - ((left + right) * k) / 2, y: height / 2 - ((top + bottom) * k) / 2, k }
 }
 
+export const MIN_ZOOM = 0.04
+export const MAX_ZOOM = 200
+export const COORD_EPS = 1e-4
+
+export function samePoint(a, b, eps = COORD_EPS) {
+  return Math.abs(a.x - b.x) <= eps && Math.abs(a.y - b.y) <= eps
+}
+
 export function pinned(walls, p) {
-  return walls.some((w) => w.locked && [w.a, w.b].some((q) => q.x === p.x && q.y === p.y))
+  return walls.some((w) => w && w.locked && (samePoint(w.a, p) || samePoint(w.b, p)))
 }
 
 export function editWall(walls, w, length, angle) {
@@ -114,6 +122,6 @@ export function editWall(walls, w, length, angle) {
   const old = reverse ? w.a : w.b
   for (const wall of walls)
     for (const key of ['a', 'b']) {
-      if (wall[key].x === old.x && wall[key].y === old.y) wall[key] = { ...next }
+      if (samePoint(wall[key], old)) wall[key] = { ...next }
     }
 }

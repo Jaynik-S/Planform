@@ -34,7 +34,7 @@ import {
 } from 'lucide'
 import { draw as render } from './render.js'
 import { bind } from './interaction.js'
-import { example, blank, id, fit, validate, editWall, palette, pinned } from './model.js'
+import { example, blank, id, fit, validate, editWall, palette, pinned, MIN_ZOOM, MAX_ZOOM } from './model.js'
 import { move, valid, constrain } from './collision.js'
 import { createGuides } from './clearance.js'
 import { fmt, factor } from './units.js'
@@ -460,7 +460,7 @@ function zoom(m) {
   const v = s.view,
     x = canvas.clientWidth / 2,
     y = canvas.clientHeight / 2
-  const k = Math.min(200, Math.max(1e-10, v.k * m))
+  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.k * m))
   v.x = x + ((v.x - x) * k) / v.k
   v.y = y + ((v.y - y) * k) / v.k
   v.k = k
