@@ -54,6 +54,17 @@
       <div id="tip" hidden></div>
       <div id="notice" role="status" hidden></div>
     </main>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <form method="dialog">
+        <h2 id="modal-title"></h2>
+        <p id="modal-message"></p>
+        <label class="field" id="modal-field" hidden><input id="modal-input" maxlength="80" autocomplete="off" /></label>
+        <div class="modal-actions">
+          <button type="button" id="modal-cancel" value="cancel">Cancel</button>
+          <button type="submit" id="modal-confirm" value="confirm">Confirm</button>
+        </div>
+      </form>
+    </dialog>
     <aside>
       <section id="props"></section>
       <section>

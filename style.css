@@ -424,6 +424,56 @@ input::-webkit-inner-spin-button {
   pointer-events: none;
   z-index: 3;
 }
+#notice.error {
+  background: #332524;
+  color: #f09990;
+  border-color: #633d39;
+}
+#modal {
+  padding: 0;
+  width: min(360px, calc(100vw - 32px));
+  background: var(--bg);
+  color: #eceef1;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px #0006;
+}
+#modal::backdrop {
+  background: #0d0e11a6;
+}
+#modal form {
+  padding: 18px;
+}
+#modal h2 {
+  margin: 0 0 8px;
+}
+#modal p {
+  margin: 0 0 14px;
+}
+#modal .field {
+  margin: 0 0 16px;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#modal-cancel {
+  background: #292b30;
+  border: 1px solid #3c3f44;
+}
+#modal-cancel:hover {
+  background: #35383d;
+}
+#modal-confirm {
+  background: #ebba86;
+  color: #201d19;
+  font-weight: 600;
+  padding: 0 12px;
+}
+#modal-confirm:hover {
+  background: #ffd09e;
+}
 .locks {
   margin: -9px 0 14px;
 }

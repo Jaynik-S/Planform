@@ -28,11 +28,12 @@ async function open(p, walls, objects = []) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ plan: data })),
   })
+  await p.locator('#modal[open]').waitFor()
+  await p.click('#modal button[value=confirm]')
   await expect.poll(async () => (await state(p)).plan).toEqual(data)
 }
 
 test.beforeEach(async ({ page: p }) => {
-  p.on('dialog', (d) => d.accept())
   p.on('pageerror', (e) => {
     throw e
   })

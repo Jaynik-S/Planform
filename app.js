@@ -105,11 +105,65 @@ if (!data) s.selected = s.plan.objects[0].id
 s.selection = s.selected ? [s.selected] : []
 const guides = createGuides(canvas, s, commit)
 let noticeTimer
-function notify(message) {
+function notify(message, kind = 'info') {
   clearTimeout(noticeTimer)
-  $('#notice').textContent = message
-  $('#notice').hidden = false
-  noticeTimer = setTimeout(() => ($('#notice').hidden = true), 2000)
+  const el = $('#notice')
+  el.textContent = message
+  el.classList.toggle('error', kind === 'error')
+  el.hidden = false
+  noticeTimer = setTimeout(() => (el.hidden = true), 2000)
+}
+function ask({ title, message = '', input, confirmLabel = 'Confirm' }) {
+  const dialog = $('#modal')
+  const hasInput = input !== undefined
+  if (dialog.open) return Promise.resolve(hasInput ? null : false)
+  const prev = document.activeElement
+  const form = dialog.querySelector('form')
+  const msg = $('#modal-message')
+  const fieldWrap = $('#modal-field')
+  const field = $('#modal-input')
+  const cancelBtn = $('#modal-cancel')
+  const confirmBtn = $('#modal-confirm')
+  $('#modal-title').textContent = title
+  msg.textContent = message
+  msg.hidden = !message
+  confirmBtn.textContent = confirmLabel
+  fieldWrap.hidden = !hasInput
+  if (hasInput) {
+    field.value = String(input)
+    const sync = () => (confirmBtn.disabled = !field.value.trim())
+    field.oninput = sync
+    sync()
+  } else {
+    field.oninput = null
+    confirmBtn.disabled = false
+  }
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (value) => {
+      if (settled) return
+      settled = true
+      form.onsubmit = cancelBtn.onclick = dialog.oncancel = dialog.onclick = dialog.onclose = null
+      field.oninput = null
+      if (prev && typeof prev.focus === 'function') prev.focus()
+      resolve(value)
+    }
+    let confirmed = null
+    form.onsubmit = (e) => {
+      if (hasInput && !field.value.trim()) return e.preventDefault()
+      confirmed = hasInput ? field.value.trim() : true
+    }
+    cancelBtn.onclick = () => dialog.close('cancel')
+    dialog.onclick = (e) => {
+      if (e.target === dialog) dialog.close('cancel')
+    }
+    dialog.onclose = () => finish(confirmed !== null ? confirmed : hasInput ? null : false)
+    dialog.showModal()
+    if (hasInput) {
+      field.focus()
+      field.select()
+    } else confirmBtn.focus()
+  })
 }
 const fitted = () => fit(s.plan, canvas.clientWidth, canvas.clientHeight)
 s.view = fitted()
@@ -507,11 +561,18 @@ function replace(plan) {
   s.view = fitted()
   commit()
 }
-$('#new').onclick = () => {
-  if (confirm('Clear this plan and start a new one? Saved objects will remain.')) replace(blank())
+$('#new').onclick = async () => {
+  if (
+    await ask({
+      title: 'New plan',
+      message: 'Clear this plan and start a new one? Saved objects will remain.',
+      confirmLabel: 'New plan',
+    })
+  )
+    replace(blank())
 }
-$('#rename').onclick = () => {
-  const name = prompt('Plan name', s.plan.name)?.trim()
+$('#rename').onclick = async () => {
+  const name = await ask({ title: 'Rename plan', input: s.plan.name, confirmLabel: 'Rename' })
   if (name) {
     s.plan.name = name
     commit()
@@ -525,18 +586,24 @@ $('#upload').onchange = async (e) => {
   try {
     const next = JSON.parse(await file.text())
     validate(next.plan)
-    if (confirm('Replace the current plan with the imported plan?')) {
+    if (
+      await ask({
+        title: 'Import plan',
+        message: 'Replace the current plan with the imported plan?',
+        confirmLabel: 'Import',
+      })
+    ) {
       s.unit = next.unit === 'm' ? 'm' : 'in'
       for (const pref of ['autoRotate', 'alwaysGuides'])
         if (typeof next[pref] === 'boolean') s[pref] = next[pref]
       replace(next.plan)
     }
   } catch {
-    alert('Unable to open this file. Choose a valid Planform JSON plan.')
+    notify('Unable to open this file. Choose a valid Planform JSON plan.', 'error')
   }
 }
 function download(blob, ext) {
-  if (!blob) return alert('Export failed')
+  if (!blob) return notify('Export failed', 'error')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = s.plan.name + '.' + ext
@@ -567,7 +634,7 @@ $('#png').onclick = () => {
   image.toBlob((blob) => download(blob, 'png'))
 }
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement) return
+  if ($('#modal').open || e.target instanceof HTMLInputElement) return
   const k = e.key.toLowerCase()
   if (canvas.matches(':active') && k !== 'escape') {
     if (e.ctrlKey || e.metaKey) e.preventDefault()

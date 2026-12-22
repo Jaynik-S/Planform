@@ -5,17 +5,21 @@ async function enter(p, selector, value) {
   await p.fill(selector, value)
   await p.press(selector, 'Enter')
 }
+async function confirmModal(p) {
+  await p.locator('#modal[open]').waitFor()
+  await p.click('#modal button[value=confirm]')
+}
 test.beforeEach(async ({ page: p }) => {
   p.on('pageerror', (e) => {
     throw e
   })
-  p.on('dialog', (d) => d.accept())
   await p.goto('/')
   await p.waitForSelector('#select')
 })
 test('connected walls, snap, exact length, units, history, tape', async ({ page: p }) => {
   await p.click('#file')
   await p.click('#new')
+  await confirmModal(p)
   await p.click('#wall')
   for (const x of [
     [121, 140],
@@ -61,6 +65,7 @@ test('custom library, file round trip, persistence', async ({ page: p }) => {
   // Leave room for both full-size copies without overlapping sample furniture.
   await p.click('#file')
   await p.click('#new')
+  await confirmModal(p)
   await p.click('#rect')
   await p.mouse.click(450, 260)
   await enter(p, '#name', 'New desk')
@@ -94,7 +99,9 @@ test('custom library, file round trip, persistence', async ({ page: p }) => {
       expect(JSON.parse(bytes).plan).toEqual(data.plan)
       await p.click('#file')
       await p.click('#new')
+      await confirmModal(p)
       await p.setInputFiles('#upload', file)
+      await confirmModal(p)
       await expect.poll(async () => (await state(p)).plan).toEqual(data.plan)
     }
   }
@@ -102,6 +109,7 @@ test('custom library, file round trip, persistence', async ({ page: p }) => {
 test('pointer resize, rotate, move, duplicate, delete, zoom and pan', async ({ page: p }) => {
   await p.click('#file')
   await p.click('#new')
+  await confirmModal(p)
   await p.click('#circle')
   await p.mouse.click(509, 454)
   async function drag(x, y, a, b) {
@@ -146,4 +154,48 @@ test('tab between exact fields, drag a shared wall endpoint', async ({ page: p }
   const { walls } = (await state(p)).plan
   expect(walls[0].b).toEqual(walls[1].a)
   expect(walls[0].b.y).toBeGreaterThan(0)
+})
+test('styled modal: rename confirm, escape cancel, empty input, new plan, invalid import notice', async ({
+  page: p,
+}) => {
+  const originalName = (await state(p)).plan.name
+  await p.click('#file')
+  await p.click('#rename')
+  const input = p.locator('#modal input')
+  await expect(p.locator('#modal')).toBeVisible()
+  await expect(input).toBeFocused()
+  await input.fill('   ')
+  await expect(p.locator('#modal button[value=confirm]')).toBeDisabled()
+  await input.fill('Studio')
+  await input.press('Enter')
+  await expect(p.locator('#modal')).not.toBeVisible()
+  await expect(p.locator('#title')).toHaveText('Studio')
+  expect((await state(p)).plan.name).toBe('Studio')
+
+  await p.click('#file')
+  await p.click('#rename')
+  await expect(input).toBeFocused()
+  await input.fill('Discarded')
+  await p.keyboard.press('Escape')
+  await expect(p.locator('#modal')).not.toBeVisible()
+  await expect(p.locator('#title')).toHaveText('Studio')
+  expect((await state(p)).plan.name).toBe('Studio')
+  expect(originalName).not.toBe('Studio')
+
+  await p.click('#file')
+  await p.click('#new')
+  await confirmModal(p)
+  const cleared = (await state(p)).plan
+  expect(cleared.walls).toEqual([])
+  expect(cleared.objects).toEqual([])
+
+  await p.setInputFiles('#upload', {
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{not valid json'),
+  })
+  const notice = p.locator('#notice')
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('Unable to open this file. Choose a valid Planform JSON plan.')
+  await expect(notice).toHaveClass(/error/)
 })
