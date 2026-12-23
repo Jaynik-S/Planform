@@ -25,6 +25,11 @@ async function drag(p, x, y, u, v, steps = 1) {
   await p.mouse.move(...point(u, v), { steps })
   await p.mouse.up()
 }
+async function confirmModal(p) {
+  await p.locator('#modal[open]').waitFor()
+  await p.click('#modal button[value=confirm]')
+  await p.locator('#modal').waitFor({ state: 'hidden' })
+}
 async function open(p, walls, objects = []) {
   const data = {
     name: 'Room',
@@ -36,6 +41,7 @@ async function open(p, walls, objects = []) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ plan: data })),
   })
+  await confirmModal(p)
   await expect.poll(async () => await plan(p)).toEqual(data)
 }
 async function edit(p, selector, n) {
@@ -43,7 +49,6 @@ async function edit(p, selector, n) {
   await p.press(selector, 'Enter')
 }
 test.beforeEach(async ({ page: p }) => {
-  p.on('dialog', (d) => d.accept())
   p.on('pageerror', (e) => {
     throw e
   })
@@ -89,6 +94,7 @@ test('lock pins connected endpoints, Shift and box select, bulk lock, save and r
   await p.click('#autoRotate')
   await p.click('#alwaysGuides')
   await p.setInputFiles('#upload', { name: 'locked.json', mimeType: 'application/json', buffer: bytes })
+  await confirmModal(p)
   await expect.poll(async () => (await plan(p)).walls.every((w) => w.locked)).toBe(true)
   await p.reload()
   await expect(p.locator('#autoRotate')).toHaveAttribute('aria-pressed', 'true')

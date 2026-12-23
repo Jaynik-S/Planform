@@ -429,6 +429,56 @@ input::-webkit-inner-spin-button {
   pointer-events: none;
   z-index: 3;
 }
+#notice.error {
+  background: #332524;
+  color: #f09990;
+  border-color: #633d39;
+}
+#modal {
+  padding: 0;
+  width: min(360px, calc(100vw - 32px));
+  background: var(--bg);
+  color: #eceef1;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px #0006;
+}
+#modal::backdrop {
+  background: #0d0e11a6;
+}
+#modal form {
+  padding: 18px;
+}
+#modal h2 {
+  margin: 0 0 8px;
+}
+#modal p {
+  margin: 0 0 14px;
+}
+#modal .field {
+  margin: 0 0 16px;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#modal-cancel {
+  background: #292b30;
+  border: 1px solid #3c3f44;
+}
+#modal-cancel:hover {
+  background: #35383d;
+}
+#modal-confirm {
+  background: #ebba86;
+  color: #201d19;
+  font-weight: 600;
+  padding: 0 12px;
+}
+#modal-confirm:hover {
+  background: #ffd09e;
+}
 .locks {
   margin: -9px 0 14px;
 }
@@ -455,5 +505,79 @@ nav,
 @media (max-width: 485px) {
   #controls {
     bottom: 68px;
+  }
+}
+#help {
+  margin-right: 4px;
+}
+#help[aria-expanded='true'] {
+  background: #313439;
+  color: var(--gold);
+}
+#helpPanel {
+  position: absolute;
+  top: 50px;
+  right: 17px;
+  width: min(372px, calc(100vw - 24px));
+  max-height: calc(100dvh - 74px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #0006;
+  padding: 12px 14px;
+  z-index: 5;
+}
+#helpPanel .help-section {
+  padding: 0;
+}
+#helpPanel .help-section + .help-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+#helpPanel h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.help-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 12px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+#helpPanel kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: #17191c;
+  color: #eceef1;
+  font:
+    11px/1.45 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  white-space: nowrap;
+  justify-self: start;
+}
+#helpPanel span kbd {
+  padding: 0 4px;
+  font-size: 10.5px;
+}
+@media (max-width: 580px) {
+  #help {
+    margin-right: 0;
+  }
+  #helpPanel {
+    right: 8px;
+    width: min(340px, calc(100vw - 16px));
   }
 }

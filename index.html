@@ -31,6 +31,53 @@
       <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo"><b data-lucide="undo-2"></b></button>
       <button id="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo"><b data-lucide="redo-2"></b></button>
       <span id="status"></span>
+      <button
+        id="help"
+        title="Shortcuts &amp; tips (?)"
+        aria-label="Shortcuts and tips"
+        aria-expanded="false"
+        aria-controls="helpPanel"
+      >
+        <b data-lucide="keyboard"></b>
+      </button>
+      <div id="helpPanel" role="dialog" aria-label="Shortcuts and tips" hidden>
+        <section class="help-section">
+          <h3>Tools &amp; view</h3>
+          <div class="help-grid">
+            <kbd>V</kbd><span>Select</span>
+            <kbd>H</kbd><span>Pan</span>
+            <kbd>W</kbd><span>Draw walls</span>
+            <kbd>R</kbd><span>Rectangle</span>
+            <kbd>C</kbd><span>Circle</span>
+            <kbd>T</kbd><span>Tape measure</span>
+            <kbd>F</kbd><span>Fit to view</span>
+            <kbd>S</kbd><span>Toggle snap</span>
+            <kbd>Space+drag</kbd><span>Pan (or middle-drag)</span>
+            <kbd>Scroll</kbd><span>Zoom</span>
+            <kbd>Right-click</kbd><span>Finish wall chain (or <kbd>Esc</kbd>)</span>
+          </div>
+        </section>
+        <section class="help-section">
+          <h3>Selection &amp; precision</h3>
+          <div class="help-grid">
+            <kbd>Shift+click</kbd><span>Multi-select (or box drag)</span>
+            <kbd>Ctrl/Cmd+A</kbd><span>Select all</span>
+            <kbd>Alt+click</kbd><span>Select wall under object</span>
+            <kbd>Alt+drag</kbd><span>Bypass snap</span>
+            <kbd>Shift+drag</kbd><span>Axis lock / aspect ratio / 15° rotation</span>
+          </div>
+        </section>
+        <section class="help-section">
+          <h3>Walls, objects &amp; clearances</h3>
+          <div class="help-grid">
+            <kbd>L</kbd><span>Lock/unlock walls</span>
+            <kbd>Ctrl/Cmd+D</kbd><span>Duplicate</span>
+            <kbd>Ctrl/Cmd+Z</kbd><span>Undo (<kbd>Shift+Z</kbd> redo)</span>
+            <kbd>Arrow keys</kbd><span>Nudge (Shift = 10×)</span>
+            <kbd>Gap pill</kbd><span>Click to type exact distance</span>
+          </div>
+        </section>
+      </div>
       <button id="export" aria-haspopup="menu" aria-expanded="false"><b data-lucide="download"></b>Export<b data-lucide="chevron-down"></b></button>
       <div class="menu" id="exports" hidden>
         <button id="png"><b data-lucide="image"></b>PNG image</button>
@@ -60,6 +107,17 @@
       <div id="tip" hidden></div>
       <div id="notice" role="status" hidden></div>
     </main>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <form method="dialog">
+        <h2 id="modal-title"></h2>
+        <p id="modal-message"></p>
+        <label class="field" id="modal-field" hidden><input id="modal-input" maxlength="80" autocomplete="off" /></label>
+        <div class="modal-actions">
+          <button type="button" id="modal-cancel" value="cancel">Cancel</button>
+          <button type="submit" id="modal-confirm" value="confirm">Confirm</button>
+        </div>
+      </form>
+    </dialog>
     <aside>
       <section id="props"></section>
       <section>
