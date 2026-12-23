@@ -106,6 +106,10 @@ flowchart LR
 | `npx playwright install chromium` | Install Chromium for Playwright end-to-end tests if needed |
 | `npm test` | Run Node geometry tests (`tests/unit/collision.test.js`) and Playwright browser tests (uses port `5178`) |
 
+### Deployment (GitHub Pages)
+
+Pushes to `main` (or manual runs via **Actions → Deploy to GitHub Pages**) run the full test suite, build `dist/` with relative asset paths (`vite.config.js`), and deploy via `.github/workflows/deploy-pages.yml`. To enable it in GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions** (with **Enforce HTTPS** enabled).
+
 ## License and credits
 
 Released under the [ISC License](LICENSE) © 2026 jaynik.s.
