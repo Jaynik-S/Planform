@@ -86,13 +86,13 @@ flowchart LR
 
 | File | Responsibility |
 | --- | --- |
-| `app.js` | Application state, history, menus, modals, `localStorage` persistence, and JSON/PNG export |
-| `interaction.js` | Pointer, keyboard, selection, drag, resize, rotate, pan, zoom, and touch gestures |
-| `collision.js` | 2D geometry, signed gap calculation, swept movement, wall locking, and auto-rotate math |
-| `clearance.js` | Interactive SVG clearance overlay and inline gap-editing pills (under `5 in` / `0.127 m`) |
-| `render.js` | HTML5 Canvas rendering for walls, furniture details, grid, rulers, and selection handles |
-| `model.js` | Default living room plan, schema validation (`validate`), fitting, and shared constants |
-| `units.js` | Internal-inch coordinate conversion (`M_TO_IN = 1 / 0.0254`) and unit formatting |
+| `src/app.js` | Application state, history, menus, modals, `localStorage` persistence, and JSON/PNG export |
+| `src/interaction.js` | Pointer, keyboard, selection, drag, resize, rotate, pan, zoom, and touch gestures |
+| `src/collision.js` | 2D geometry, signed gap calculation, swept movement, wall locking, and auto-rotate math |
+| `src/clearance.js` | Interactive SVG clearance overlay and inline gap-editing pills (under `5 in` / `0.127 m`) |
+| `src/render.js` | HTML5 Canvas rendering for walls, furniture details, grid, rulers, and selection handles |
+| `src/model.js` | Default living room plan, schema validation (`validate`), fitting, and shared constants |
+| `src/units.js` | Internal-inch coordinate conversion (`M_TO_IN = 1 / 0.0254`) and unit formatting |
 
 **Why this stack?** Planform uses zero-framework ES modules bundled by Vite, with a Canvas 2D surface for fast drafting and a lightweight SVG overlay for crisp, clickable gap pills. Keeping all stored coordinates in inches avoids cumulative rounding drift when toggling between imperial and metric views.
 
@@ -104,7 +104,7 @@ flowchart LR
 | `npm run build` | Build the static bundle into `dist/` |
 | `npm run preview` | Preview the production build locally |
 | `npx playwright install chromium` | Install Chromium for Playwright end-to-end tests if needed |
-| `npm test` | Run Node geometry tests (`collision.test.js`) and Playwright browser tests (uses port `5178`) |
+| `npm test` | Run Node geometry tests (`tests/unit/collision.test.js`) and Playwright browser tests (uses port `5178`) |
 
 ## License and credits
 

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { gap, move, constrain, valid } from './collision.js'
-import { example } from './model.js'
+import { gap, move, constrain, valid } from '../../src/collision.js'
+import { example } from '../../src/model.js'
 
 const NEAR = 1e-5
 const DEG = Math.PI / 180

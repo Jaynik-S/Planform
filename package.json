@@ -4,7 +4,7 @@
   "private": true,
   "description": "Local-first 2D floor planner and room editor in the browser.",
   "scripts": {
-    "test": "node --test collision.test.js && playwright test",
+    "test": "node --test tests/unit/collision.test.js && playwright test",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"

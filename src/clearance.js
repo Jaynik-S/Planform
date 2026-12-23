@@ -1,4 +1,4 @@
-import './clearance.css'
+import './styles/clearance.css'
 import { gap, move } from './collision.js'
 import { fmt, factor } from './units.js'
 
