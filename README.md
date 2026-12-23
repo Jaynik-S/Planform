@@ -4,7 +4,7 @@
 
 Planform is a local-first 2D floor planner that runs in your browser. Sketch walls while you’re still working out the room shape, then lock them to test how furniture fits. You can drag a piece along a wall or type the exact clearance you want.
 
-> **Screenshot to add** — Capture the sample living room with a piece of furniture selected and a gap label visible. Save it as `docs/images/living-room.png`.
+![Planform living room with the sofa selected and a 4-inch gap to the side table](docs/images/living-room.png)
 
 ## What you can do
 
