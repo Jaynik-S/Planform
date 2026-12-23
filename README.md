@@ -2,7 +2,7 @@
 
 **A local-first 2D floor planner for drawing rooms, arranging furniture, and setting exact gaps between pieces.**
 
-[Quick start](#quick-start) · [Features](#features-and-use-cases) · [How it works](#how-it-works) · [Development](#development) · [License](#license-and-credits)
+[**Try it live**](https://jaynik-s.github.io/Planform/) · [Quick start](#quick-start) · [Features](#features-and-use-cases) · [How it works](#how-it-works) · [Development](#development) · [License](#license-and-credits)
 
 ![Planform living room editor showing the sofa selected at Center X 89 in with an editable 4 in gap pill beside the round side table](docs/images/living-room.png)
 
@@ -108,7 +108,7 @@ flowchart LR
 
 ### Deployment (GitHub Pages)
 
-Pushes to `main` (or manual runs via **Actions → Deploy to GitHub Pages**) run the full test suite, build `dist/` with relative asset paths (`vite.config.js`), and deploy via `.github/workflows/deploy-pages.yml`. To enable it in GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions** (with **Enforce HTTPS** enabled).
+Pushes to `main` (or manual runs via **Actions → Deploy to GitHub Pages**) run the full test suite, build `dist/` with relative asset paths (`vite.config.js`), and deploy to [jaynik-s.github.io/Planform](https://jaynik-s.github.io/Planform/) via `.github/workflows/deploy-pages.yml`.
 
 ## License and credits
 
