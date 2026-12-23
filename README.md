@@ -1,6 +1,6 @@
 # Planform
 
-A local 2D room editor built with Canvas, vanilla JavaScript and Vite. Requires Node.js 22.12+ or 24. Run `npm ci` and `npm run dev`, then open the local URL printed by Vite. Build static assets with `npm run build`.
+A local 2D room editor built with Canvas, vanilla JavaScript and Vite. Requires Node.js 22.12+ or 24. Run `npm ci` and `npm run dev`, then open the local URL printed by Vite. Build static assets with `npm run build` and preview them with `npm run preview`.
 
 The first visit opens an editable living room. Use the plan name menu for New plan, Rename plan or Import JSON. The current plan, preferences and object library are saved to this browser and origin. Use Export → JSON to back up the plan before clearing browser data or switching ports. JSON includes plan geometry and display units. The reusable library stays local. PNG exports frame the whole plan.
 
@@ -15,6 +15,7 @@ The first visit opens an editable living room. Use the plan name menu for New pl
 | Ctrl or Cmd + A | Select all walls and objects |
 | L | Lock selected walls, or unlock if all are locked |
 | Alt + click | Target a wall underneath an object |
+| Alt + drag | Temporarily bypass snapping |
 | F | Fit plan to view |
 | Space + drag / middle drag | Pan |
 | Ctrl or Cmd + D | Duplicate |

@@ -93,6 +93,7 @@ const s = {
   snap: true,
   autoRotate: false,
   alwaysGuides: false,
+  library: [],
   ...(data || example()),
   tool: 'select',
   template: null,
@@ -102,6 +103,23 @@ const s = {
   guide: null,
   selected: data ? null : undefined,
 }
+if (data)
+  s.library = Array.isArray(data.library)
+    ? data.library.filter(
+        (o) =>
+          o &&
+          typeof o === 'object' &&
+          (o.type === 'rect' || (o.type === 'circle' && o.w === o.h)) &&
+          Number.isFinite(o.w) &&
+          o.w > 0 &&
+          Number.isFinite(o.h) &&
+          o.h > 0 &&
+          Number.isFinite(o.angle) &&
+          typeof o.name === 'string' &&
+          typeof o.color === 'string' &&
+          /^#[a-f0-9]{6}$/i.test(o.color),
+      )
+    : []
 if (!data) s.selected = s.plan.objects[0].id
 s.selection = s.selected ? [s.selected] : []
 const guides = createGuides(canvas, s, commit)
@@ -284,7 +302,7 @@ function inspector() {
     root = $('#props')
   if (s.selection.length > 1) {
     const walls = selectedWalls()
-    root.innerHTML = `<h2>${s.selection.length} selected<button id="deselect" title="Deselect">${icon('x')}</button></h2>
+    root.innerHTML = `<h2>${s.selection.length} selected<button id="deselect" title="Deselect" aria-label="Deselect">${icon('x')}</button></h2>
       <p>${walls.length} walls · ${s.selection.length - walls.length} objects · ${walls.filter((w) => w.locked).length} locked</p>
       <button id="delete" class="action">${icon('trash-2')}Delete unlocked items</button>`
     if (walls.length) lockControls(root, walls)
@@ -300,11 +318,14 @@ function inspector() {
   }
   const wall = !!o.a,
     circle = o.type === 'circle'
-  const length = wall && Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y)
-  const angle = wall ? (Math.atan2(o.b.y - o.a.y, o.b.x - o.a.x) * 180) / Math.PI : o.angle
+  const wallMetrics = () => ({
+    length: Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y),
+    angle: (Math.atan2(o.b.y - o.a.y, o.b.x - o.a.x) * 180) / Math.PI,
+  })
+  const { length, angle } = wall ? wallMetrics() : { length: false, angle: o.angle }
   const field = (key, label, value, suffix = s.unit) =>
     `<label>${label}<span class="field"><input type="number" step="any" id="${key}" value="${value}">${suffix}</span></label>`
-  root.innerHTML = `<h2>${icon(wall ? 'pen-line' : circle ? 'circle' : 'rectangle-horizontal')}${wall ? 'Wall' : circle ? 'Circle' : 'Rectangle'}<button title="Deselect" id="deselect">${icon('x')}</button></h2>
+  root.innerHTML = `<h2>${icon(wall ? 'pen-line' : circle ? 'circle' : 'rectangle-horizontal')}${wall ? 'Wall' : circle ? 'Circle' : 'Rectangle'}<button title="Deselect" id="deselect" aria-label="Deselect">${icon('x')}</button></h2>
     ${
       wall
         ? field('length', 'Length', fmt(length, s.unit))
@@ -356,8 +377,10 @@ function inspector() {
       if (input.type === 'color') o.color = v
       else if (k === 'name') o.name = v.trim()
       else if (!v || !Number.isFinite(n) || (['length', 'w', 'h'].includes(k) && n <= 0)) return sync()
-      else if (wall)
-        editWall(s.plan.walls, o, k === 'length' ? n / factor(s.unit) : length, k === 'angle' ? n : angle)
+      else if (wall) {
+        const cur = wallMetrics()
+        editWall(s.plan.walls, o, k === 'length' ? n / factor(s.unit) : cur.length, k === 'angle' ? n : cur.angle)
+      }
       else {
         const desired = { ...o, [k]: k === 'angle' ? n % 360 : n / factor(s.unit) }
         if (circle) desired.h = desired.w
@@ -387,7 +410,13 @@ function library() {
     const circle = o.type === 'circle'
     const dimensions =
       (circle ? 'Ø ' + fmt(o.w, s.unit) : fmt(o.w, s.unit) + ' × ' + fmt(o.h, s.unit)) + ' ' + s.unit
-    row.innerHTML = `<button><svg class="thumb" viewBox="0 0 44 40"><rect x="2" y="${circle ? 3 : 20 - Math.min(16, (20 * o.h) / o.w)}" width="${circle ? 34 : 40}" height="${circle ? 34 : Math.min(32, (40 * o.h) / o.w)}" rx="${circle ? 17 : 3}" stroke="${o.color}" fill="${o.color}" fill-opacity=".22"/></svg><span></span></button><button class="remove" title="Remove saved object">${icon('x')}</button>`
+    const scale = Math.min(40 / o.w, 32 / o.h)
+    const tw = circle ? 34 : o.w * scale
+    const th = circle ? 34 : o.h * scale
+    const tx = 22 - tw / 2
+    const ty = 20 - th / 2
+    const rx = circle ? 17 : Math.min(3, tw / 2, th / 2)
+    row.innerHTML = `<button><svg class="thumb" viewBox="0 0 44 40"><rect x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="${rx}" stroke="${o.color}" fill="${o.color}" fill-opacity=".22"/></svg><span></span></button><button class="remove" title="Remove saved object" aria-label="Remove saved object">${icon('x')}</button>`
     const label = row.querySelector('span')
     label.textContent = o.name || o.type
     label.append(Object.assign(document.createElement('small'), { textContent: dimensions }))
@@ -471,7 +500,9 @@ $('#minus').onclick = () => zoom(0.8)
 document.addEventListener('click', (e) => {
   for (const name of ['file', 'export']) {
     const menu = $('#' + name + 's')
-    menu.hidden = !$('#' + name).contains(e.target) || !menu.hidden
+    const btn = $('#' + name)
+    menu.hidden = !btn.contains(e.target) || !menu.hidden
+    btn.setAttribute('aria-expanded', String(!menu.hidden))
   }
 })
 function replace(plan) {
@@ -513,9 +544,11 @@ $('#upload').onchange = async (e) => {
 }
 function download(blob, ext) {
   if (!blob) return alert('Export failed')
+  const name =
+    s.plan.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '') || 'plan'
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = s.plan.name + '.' + ext
+  a.download = name + '.' + ext
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
@@ -559,14 +592,27 @@ window.addEventListener('keydown', (e) => {
       )
     else if (k === 'd') duplicate()
     else restore(k === 'y' || e.shiftKey ? 1 : -1)
-  } else if (k === 'delete' || k === 'backspace') {
+    return
+  }
+  if (e.altKey && k !== 'escape') return
+  if (k === 'delete' || k === 'backspace') {
     e.preventDefault()
     remove()
   } else if (k === 'f') $('#fit').click()
   else if (k === 's') $('#snap').click()
   else if (k === 'l' && !e.repeat) setLocked(selectedWalls().some((w) => !w.locked))
-  else if (k === 'escape') document.querySelectorAll('.menu').forEach((menu) => (menu.hidden = true))
-  else for (const [name, , shortcut] of tools) if (k === shortcut.toLowerCase()) tool(name)
+  else if (k === 'escape') {
+    const open = [...document.querySelectorAll('.menu')].filter((menu) => !menu.hidden)
+    if (open.length) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      open.forEach((menu) => (menu.hidden = true))
+      for (const name of ['file', 'export']) {
+        const btn = $('#' + name)
+        if (btn?.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', 'false')
+      }
+    }
+  } else for (const [name, , shortcut] of tools) if (k === shortcut.toLowerCase()) tool(name)
 })
 bind(canvas, s, { draw, sync, commit, tool, id, place })
 new ResizeObserver(draw).observe(canvas)

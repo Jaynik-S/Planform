@@ -147,3 +147,140 @@ test('tab between exact fields, drag a shared wall endpoint', async ({ page: p }
   expect(walls[0].b).toEqual(walls[1].a)
   expect(walls[0].b.y).toBeGreaterThan(0)
 })
+test('sequential wall length then angle edits preserve both values', async ({ page: p }) => {
+  await p.click('#file')
+  await p.click('#new')
+  await p.click('#wall')
+  for (const x of [
+    [121, 140],
+    [723, 140],
+    [723, 540],
+    [121, 540],
+    [121, 140],
+  ])
+    await p.mouse.click(...x)
+  await p.keyboard.press('Escape')
+  await p.mouse.click(400, 140)
+  await p.fill('#length', '180')
+  await p.press('#length', 'Tab')
+  await expect(p.locator('#angle')).toBeFocused()
+  await enter(p, '#angle', '10')
+  const wall = (await state(p)).plan.walls[0]
+  const length = Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y)
+  const angle = (Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) * 180) / Math.PI
+  expect(length).toBeCloseTo(180)
+  expect(angle).toBeCloseTo(10)
+})
+test('portrait library thumbnail preserves aspect ratio', async ({ page: p }) => {
+  await p.click('#file')
+  await p.click('#new')
+  await p.click('#rect')
+  await p.mouse.click(450, 300)
+  await enter(p, '#name', 'Bookcase')
+  await enter(p, '#w', '16')
+  await enter(p, '#h', '78')
+  await p.click('#save')
+  const rect = await p.locator('#list .item:first-child svg.thumb rect').evaluate((el) => ({
+    x: Number(el.getAttribute('x')),
+    y: Number(el.getAttribute('y')),
+    width: Number(el.getAttribute('width')),
+    height: Number(el.getAttribute('height')),
+  }))
+  expect(rect.height).toBeGreaterThan(rect.width)
+  expect(rect.width).toBeLessThanOrEqual(40)
+  expect(rect.height).toBeLessThanOrEqual(32)
+  expect(rect.x + rect.width / 2).toBeCloseTo(22)
+  expect(rect.y + rect.height / 2).toBeCloseTo(20)
+})
+test('startup tolerates missing or malformed library in localStorage', async ({ page: p }) => {
+  const base = await state(p)
+  const { library: _, ...withoutLibrary } = base
+  for (const [seeded, expectedCount] of [
+    [withoutLibrary, '0'],
+    [{ ...base, library: 'not-an-array' }, '0'],
+    [
+      {
+        ...base,
+        library: [
+          null,
+          42,
+          { type: 'triangle', w: 10, h: 10, angle: 0, name: 'bad', color: '#ff0000' },
+          { type: 'rect', w: -5, h: 10, angle: 0, name: 'bad', color: '#ff0000' },
+          { type: 'circle', w: 20, h: 30, angle: 0, name: 'bad', color: '#ff0000' },
+          { type: 'rect', w: 16, h: 78, angle: 0, name: 'bad', color: 'red' },
+          { type: 'rect', w: 16, h: 78, angle: 0, name: 'Good', color: '#b098dc' },
+        ],
+      },
+      '1',
+    ],
+  ]) {
+    await p.evaluate((d) => localStorage.setItem('planform.v1', JSON.stringify(d)), seeded)
+    await p.reload()
+    await p.waitForSelector('#select')
+    await expect(p.locator('#count')).toHaveText(expectedCount)
+    await expect(p.locator('canvas')).toBeVisible()
+    await expect(p.locator('#props')).toBeVisible()
+  }
+  await expect(p.locator('#list .item')).toContainText('Good')
+})
+test('Escape closes open header menu without clearing selection', async ({ page: p }) => {
+  await expect(p.locator('#name')).toBeVisible()
+  await p.click('#file')
+  await expect(p.locator('#files')).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(p.locator('#files')).toBeHidden()
+  await expect(p.locator('#name')).toBeVisible()
+})
+test('Alt shortcuts do not trigger tools or snap toggle', async ({ page: p }) => {
+  const snapBefore = await p.locator('#snap').getAttribute('class')
+  await p.keyboard.press('Alt+w')
+  await expect(p.locator('#wall')).not.toHaveClass(/active/)
+  await p.keyboard.press('Alt+t')
+  await expect(p.locator('#measure')).not.toHaveClass(/active/)
+  await p.keyboard.press('Alt+s')
+  await expect(p.locator('#snap')).toHaveAttribute('class', snapBefore ?? '')
+  await p.keyboard.press('w')
+  await expect(p.locator('#wall')).toHaveClass(/active/)
+})
+test('favicon and sanitized export filenames', async ({ page: p }) => {
+  await expect(p.locator('link[rel="icon"]')).toHaveAttribute('href', /^data:image\/svg\+xml/)
+  p.removeAllListeners('dialog')
+  const renameAndExport = async (name) => {
+    p.once('dialog', (d) => d.accept(name))
+    await p.click('#file')
+    await p.click('#rename')
+    await p.click('#export')
+    const pending = p.waitForEvent('download')
+    await p.click('#json')
+    return (await pending).suggestedFilename()
+  }
+  const cleaned = await renameAndExport('  ..Kitchen: a/b*?"<>|  ')
+  expect(cleaned.endsWith('.json')).toBe(true)
+  expect(cleaned).not.toMatch(/[\\/:*?"<>|\x00-\x1f]/)
+  expect(cleaned).toBe('Kitchen a b.json')
+  expect(await renameAndExport('...///...')).toBe('plan.json')
+})
+test('menu ARIA state and icon button labels', async ({ page: p }) => {
+  for (const [button, menu] of [
+    ['#file', '#files'],
+    ['#export', '#exports'],
+  ]) {
+    const trigger = p.locator(button)
+    await expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(p.locator(menu)).toBeVisible()
+    await p.mouse.click(500, 400)
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(p.locator(menu)).toBeHidden()
+  }
+  await p.click('#file')
+  await expect(p.locator('#file')).toHaveAttribute('aria-expanded', 'true')
+  await p.keyboard.press('Escape')
+  await expect(p.locator('#file')).toHaveAttribute('aria-expanded', 'false')
+  await expect(p.locator('#files')).toBeHidden()
+  for (const name of ['Undo', 'Redo', 'Toggle inspector', 'Zoom out', 'Zoom in']) {
+    await expect(p.getByRole('button', { name })).toBeVisible()
+  }
+})
