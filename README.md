@@ -1,84 +1,54 @@
 # <img src="docs/images/planform.svg" width="32" alt=""> Planform
 
-**Draw a room, arrange furniture, and dial in the gaps between pieces.**
-
-Planform is a local-first 2D floor planner that runs in your browser. Sketch walls while you’re still working out the room shape, then lock them to test how furniture fits. You can drag a piece along a wall or type the exact clearance you want.
+Draw a 2D floor plan in your browser, arrange furniture, and set exact gaps between pieces.
 
 ![Planform living room with the sofa selected and a 4-inch gap to the side table](docs/images/living-room.png)
 
-## What you can do
+## Quick start
 
-- **Lay out a room.** Draw connected walls, edit lengths and angles, and measure between any two points in inches or meters.
-- **Try furniture arrangements.** Size rectangles and circles, duplicate a group, or save a piece to your reusable object library.
-- **Check the fit.** Objects block each other. Locked walls also block objects and pin shared corners. Turning off snapping keeps collision checks active.
-- **Share a layout.** Export the whole plan as a 1600 × 1200 PNG or save an editable JSON copy.
-
-## Getting started
-
-Use Node.js 22.12+ and npm. From the repository root, run
+With Node.js 22.12+ and npm, run these commands from the project root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Your first visit opens an editable living room.
+Open the URL Vite prints. On your first visit, try this in the sample living room.
 
-### Try a precise placement
+1. Select the sofa. Set **Center X** to **89** inches and press **Enter**.
+2. Click the **4 in** gap between the sofa and side table.
+3. Enter **0** and press **Enter** to slide the sofa flush against the table.
 
-1. Select a wall and press **L** to lock it. **Alt + click** reaches a wall underneath furniture.
-2. Drag a rectangular piece toward the wall. Enable **Auto-rotate** to align it with the wall when there’s room to turn.
-3. With **Gaps · Active**, select the piece and move it within 5 inches (0.127 m) of the wall. Click the gap label, enter a distance in the current unit, and press **Enter**. Enter **0** for a flush fit. An obstacle can stop the move early.
+Gap labels appear below 5 inches (0.127 m). Select the piece you want to move, or switch to **Gaps · Always** to see gaps across the room.
 
-Switch to **Gaps · Always** to see nearby clearances across the plan. To change a gap between two pieces, select the one you want to move first.
+## Plan a room
 
-### Save and reopen a plan
-
-Planform saves the current plan, preferences, and library in this browser for the current origin. **Export → JSON** before starting another plan, changing ports, or clearing browser data. The file includes wall locks, display units, auto-rotate, and gap mode. The library and snap setting stay in the browser.
-
-Open the plan name menu to create or rename a plan, or choose **Import JSON** to reopen a backup.
-
-### Controls
-
-| Key | Action |
+| Task | Control |
 | --- | --- |
-| V / H | Select / pan |
-| W | Start a wall chain. Click corners, then Esc or right-click to finish |
-| R / C | Place a rectangle / circle |
-| T | Measure between two clicks |
-| S | Toggle snap |
-| Shift + click / drag from empty space | Toggle an item / select a box. Hold Shift while dragging to add to the selection |
-| Ctrl or Cmd + A | Select all walls and objects |
-| L | Lock selected walls, or unlock if all are locked |
-| Alt + click | Target a wall underneath an object |
-| Alt + drag | Temporarily bypass snapping |
-| F | Fit plan to view |
-| Space + drag / middle drag | Pan |
-| Ctrl or Cmd + D | Duplicate |
-| Ctrl or Cmd + Z / Shift + Z with the same modifier | Undo / redo |
-| Delete / Backspace | Remove selected objects and unlocked walls |
+| Draw walls | Press **W**, click each corner, then press **Esc** |
+| Lock a wall | Select it and press **L**. Use **Alt + click** under furniture |
+| Add furniture | Press **R** for a rectangle or **C** for a circle |
+| Fine-tune placement | Nudge with the arrow keys. Hold **Shift** for 10× steps |
+| Measure | Press **T**, then click two points |
+| Fit the plan on screen | Press **F** |
 
-### Build and test
+Furniture stops at other pieces and locked walls, even with snapping off. Enable **Auto-rotate** to align rectangles with nearby locked walls. Press **?** for more shortcuts.
 
-Build the static site in `dist/` and preview it locally.
+## Save and share
 
-```sh
-npm run build
-npm run preview
-```
+Planform saves your current plan in this browser at this address. **Export JSON before switching ports, clearing browser data, or starting a new plan.**
 
-Install Chromium once if needed, then run the geometry and browser tests. Playwright starts Vite on port 5178, so leave that port free.
+- **Export → JSON** saves an editable copy. Reopen it from the plan name menu with **Import JSON**. Saved objects and snap settings stay in the browser.
+- **Export → PNG** captures the full plan at 1600 × 1200 pixels.
 
-```sh
-npx playwright install chromium
-npm test
-```
+## Development
 
-## How it works
-
-[app.js](app.js) coordinates the editor, undo history, and browser storage. [model.js](model.js) creates and validates plans. Geometry stays in inches while [units.js](units.js) converts values for display and editing.
-
-When you drag furniture, [interaction.js](interaction.js) handles pointer input and [collision.js](collision.js) constrains movement. [render.js](render.js) draws the plan on an HTML canvas, and [clearance.js](clearance.js) manages editable gap guides. PNG export uses the same renderer with a view fitted to the entire plan.
+| Command | Purpose |
+| --- | --- |
+| `npm run build` | Build the static site in `dist/` |
+| `npm run preview` | Preview the build locally |
+| `npx playwright install chromium` | Install the test browser if needed |
+| `npm test` | Run geometry and browser tests with port 5178 free |
 
 ## License
 
