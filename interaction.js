@@ -3,13 +3,11 @@
 // Objects are center-positioned with clockwise degrees; connected wall endpoints share equal coords.
 
 import { move, constrain } from './collision.js';
+import { COORD_EPS, samePoint, pinned, MIN_ZOOM, MAX_ZOOM } from './model.js';
+import { M_TO_IN } from './units.js';
 
-const METER_INCHES = 1 / 0.0254;
-const METRIC_GRID_STEP = 0.01 * METER_INCHES; // 1 cm in inches
+const METRIC_GRID_STEP = 0.01 * M_TO_IN; // 1 cm in inches
 const IMPERIAL_GRID_STEP = 0.5; // 0.5 in
-
-const MIN_ZOOM = 1e-10;
-const MAX_ZOOM = 200;
 
 const HANDLE_HIT_PX = 11;
 const WALL_HIT_PX = 8;
@@ -19,7 +17,6 @@ const EDGE_SNAP_PX = 9;
 const ORTHO_SNAP_PX = 6;
 const ORTHO_MAX_TAN = Math.tan((4 * Math.PI) / 180);
 const DRAG_THRESHOLD_PX = 2;
-const COORD_EPS = 1e-4;
 const MIN_OBJ_SIZE_IN = 0.5;
 
 const CORNERS = [
@@ -40,10 +37,6 @@ function gridStep(s) {
 function snapCoord(value, step) {
   const v = Math.round(value / step) * step;
   return Object.is(v, -0) ? 0 : v;
-}
-
-function samePoint(a, b, eps = COORD_EPS) {
-  return Math.abs(a.x - b.x) <= eps && Math.abs(a.y - b.y) <= eps;
 }
 
 function dist(a, b) {
@@ -196,17 +189,6 @@ function toggleSelection(s, id) {
   const idx = cur.indexOf(id);
   const next = idx >= 0 ? cur.filter((x) => x !== id) : cur.concat(id);
   return { changed: applySelection(s, next), selected: idx < 0 };
-}
-
-function isWallPointLocked(s, pt) {
-  const walls = getWalls(s);
-  for (let i = 0; i < walls.length; i++) {
-    const w = walls[i];
-    if (w && w.locked && (samePoint(w.a, pt) || samePoint(w.b, pt))) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function normalizeBox(a, b) {
@@ -396,12 +378,12 @@ function hitTestSelectedHandles(s, screenPt) {
   const wall = findSelectedWall(s);
   if (wall) {
     let best = null;
-    if (!isWallPointLocked(s, wall.a)) {
+    if (!pinned(getWalls(s), wall.a)) {
       const sa = worldToScreen(s, wall.a.x, wall.a.y);
       const da = dist(screenPt, sa);
       if (da <= HANDLE_HIT_PX) best = { kind: 'wallEnd', wall, end: 'a', d: da };
     }
-    if (!isWallPointLocked(s, wall.b)) {
+    if (!pinned(getWalls(s), wall.b)) {
       const sb = worldToScreen(s, wall.b.x, wall.b.y);
       const db = dist(screenPt, sb);
       if (db <= HANDLE_HIT_PX && (!best || db < best.d)) {
@@ -769,7 +751,7 @@ export function bind(canvas, s, api) {
       const changed = applySelection(s, prev);
       releaseCapture(pointerId);
       action = null;
-      if (changed) api.refresh();
+      if (changed) api.sync();
       api.draw();
       return true;
     } else {
@@ -803,7 +785,7 @@ export function bind(canvas, s, api) {
     }
     if (allowDeselect && (s.selected != null || getSelection(s).length > 0)) {
       applySelection(s, []);
-      api.refresh();
+      api.sync();
       api.draw();
     }
   }
@@ -993,7 +975,7 @@ export function bind(canvas, s, api) {
         if (e.shiftKey) {
           const { changed } = toggleSelection(s, hit.obj.id);
           if (changed) {
-            api.refresh();
+            api.sync();
             api.draw();
           }
           return;
@@ -1012,7 +994,7 @@ export function bind(canvas, s, api) {
         capturePointer(e.pointerId);
         setCursorStyle('move');
         if (selectionChanged) {
-          api.refresh();
+          api.sync();
           api.draw();
         }
         return;
@@ -1023,7 +1005,7 @@ export function bind(canvas, s, api) {
           ? toggleSelection(s, hit.wall.id).changed
           : applySelection(s, [hit.wall.id]);
         if (changed) {
-          api.refresh();
+          api.sync();
           api.draw();
         }
         return;
@@ -1045,7 +1027,7 @@ export function bind(canvas, s, api) {
       s.box = null;
       capturePointer(e.pointerId);
       if (selectionChanged) {
-        api.refresh();
+        api.sync();
         api.draw();
       }
     }
@@ -1312,7 +1294,7 @@ export function bind(canvas, s, api) {
         const hits = itemsInScreenBox(s, box);
         const nextIds = finished.additive ? finished.baseSelection.concat(hits) : hits;
         const changed = applySelection(s, nextIds);
-        if (changed) api.refresh();
+        if (changed) api.sync();
         api.draw();
       }
       const screenPt = eventScreenPoint(e);

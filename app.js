@@ -34,15 +34,16 @@ import {
 } from 'lucide'
 import { draw as render } from './render.js'
 import { bind } from './interaction.js'
-import { example, blank, id, fit, validate, editWall, palette, pinned } from './model.js'
+import { example, blank, id, fit, validate, editWall, palette, pinned, MIN_ZOOM, MAX_ZOOM } from './model.js'
 import { move, valid, constrain } from './collision.js'
 import { createGuides } from './clearance.js'
 import { fmt, factor } from './units.js'
 
 const $ = (q) => document.querySelector(q)
 const canvas = $('canvas')
-const icons = () =>
+const icons = (root = document) =>
   createIcons({
+    root,
     icons: {
       ChevronDown,
       FilePlus2,
@@ -146,7 +147,7 @@ function tool(name, selection = []) {
       color: palette[3],
     }
   }
-  refresh()
+  sync()
 }
 for (const [name] of tools) $('#' + name).onclick = () => tool(name)
 function draw() {
@@ -168,6 +169,7 @@ function save() {
     const { plan, library, unit, snap, autoRotate, alwaysGuides } = s
     localStorage.setItem(key, JSON.stringify({ plan, library, unit, snap, autoRotate, alwaysGuides }))
     $('#status').innerHTML = icon('check') + ' Saved locally'
+    icons($('#status'))
   } catch {
     $('#status').textContent = 'Save failed · Export JSON'
   }
@@ -194,6 +196,7 @@ function restore(delta) {
   index += delta
   s.plan = structuredClone(history[index])
   tool('select')
+  save()
 }
 function place({ x, y }) {
   const o = { ...s.template, id: id(), x, y }
@@ -338,7 +341,8 @@ function inspector() {
     )
     $('#save').onclick = () => {
       s.library.unshift({ ...o, id: id() })
-      refresh()
+      library()
+      refresh(true)
     }
   }
   for (const input of root.querySelectorAll('input')) {
@@ -351,7 +355,7 @@ function inspector() {
         n = Number(v)
       if (input.type === 'color') o.color = v
       else if (k === 'name') o.name = v.trim()
-      else if (!v || !Number.isFinite(n) || (['length', 'w', 'h'].includes(k) && n <= 0)) return refresh()
+      else if (!v || !Number.isFinite(n) || (['length', 'w', 'h'].includes(k) && n <= 0)) return sync()
       else if (wall)
         editWall(s.plan.walls, o, k === 'length' ? n / factor(s.unit) : length, k === 'angle' ? n : angle)
       else {
@@ -394,12 +398,15 @@ function library() {
     }
     row.lastChild.onclick = () => {
       s.library = s.library.filter((x) => x !== o)
-      refresh()
+      library()
+      refresh(true)
     }
     $('#list').append(row)
   }
+  icons($('#list'))
 }
-function refresh(keepFields = false) {
+// Selection/tool/UI state only: no localStorage write, no library rebuild.
+function sync(keepFields = false) {
   $('#title').textContent = s.plan.name
   $('#undo').disabled = !index
   $('#redo').disabled = index === history.length - 1
@@ -415,11 +422,16 @@ function refresh(keepFields = false) {
   $('#alwaysGuides').title =
     'Clearances under ' + fmt(5, s.unit) + ' ' + s.unit + ' · ' + (s.alwaysGuides ? 'Always' : 'Active only')
   $('#snap span').textContent = s.snap ? (s.unit === 'm' ? '0.01 m' : '0.5 in') : 'Off'
-  if (!keepFields) inspector()
-  library()
-  save()
-  icons()
+  if (!keepFields) {
+    inspector()
+    icons($('#props'))
+  }
   draw()
+}
+// Plan or prefs changed: sync, then persist.
+function refresh(keepFields = false) {
+  sync(keepFields)
+  save()
 }
 
 $('#undo').onclick = () => restore(-1)
@@ -436,6 +448,7 @@ $('#snap').onclick = () => {
 for (const unit of ['in', 'm'])
   $('#' + unit).onclick = () => {
     s.unit = unit
+    library()
     refresh()
   }
 $('#panel').onclick = () => document.body.classList.toggle('closed')
@@ -447,7 +460,7 @@ function zoom(m) {
   const v = s.view,
     x = canvas.clientWidth / 2,
     y = canvas.clientHeight / 2
-  const k = Math.min(200, Math.max(1e-10, v.k * m))
+  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.k * m))
   v.x = x + ((v.x - x) * k) / v.k
   v.y = y + ((v.y - y) * k) / v.k
   v.k = k
@@ -491,6 +504,7 @@ $('#upload').onchange = async (e) => {
       s.unit = next.unit === 'm' ? 'm' : 'in'
       for (const pref of ['autoRotate', 'alwaysGuides'])
         if (typeof next[pref] === 'boolean') s[pref] = next[pref]
+      library()
       replace(next.plan)
     }
   } catch {
@@ -554,6 +568,8 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'escape') document.querySelectorAll('.menu').forEach((menu) => (menu.hidden = true))
   else for (const [name, , shortcut] of tools) if (k === shortcut.toLowerCase()) tool(name)
 })
-bind(canvas, s, { draw, refresh, commit, tool, id, place })
+bind(canvas, s, { draw, sync, commit, tool, id, place })
 new ResizeObserver(draw).observe(canvas)
+library()
 refresh()
+icons()
